@@ -286,6 +286,41 @@
     </div>
   </section>
 
+  <!-- ======================= ITEM POP-UP (Bootstrap modal) =======================
+       Filled in by inspiration.js (openItemModal) when an item tile is
+       clicked. Bootstrap's JS handles opening/closing, the dark backdrop,
+       Esc to close and keeping keyboard focus inside the pop-up. -->
+  <div class="modal fade" id="itemModal" tabindex="-1" aria-labelledby="itemModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content item-modal">
+        <button type="button" class="btn-close item-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="row g-0">
+          <div class="col-md-6">
+            <img id="itemModalImage" class="item-modal-img" src="" alt="" />
+          </div>
+          <div class="col-md-6 item-modal-body">
+            <span class="eyebrow" id="itemModalGroup"></span>
+            <h2 id="itemModalTitle" class="item-modal-title"></h2>
+            <p class="item-modal-meta" id="itemModalMeta"></p>
+            <p class="item-modal-price">
+              <span id="itemModalPrice"></span>
+              <span class="item-modal-price-note">Est. price</span>
+            </p>
+            <div class="item-modal-actions">
+              <button type="button" class="btn-fitted btn-dark" id="itemModalAdd">Add to My Closet</button>
+              <button type="button" class="item-heart" id="itemModalHeart" aria-pressed="false" aria-label="Save to My Closet">&#9825;</button>
+            </div>
+            <a href="/app.html#/my-looks" class="item-modal-link">View My Closet &rarr;</a>
+            <p class="item-modal-fineprint">
+              Inspiration photo &mdash; the price is an estimate for this kind of piece, not a store listing.
+              <a id="itemModalSource" href="#" target="_blank" rel="noopener" hidden>Image source</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ============================= FOOTER ============================= -->
   <footer class="fitted-footer">
     <div class="container-fitted">

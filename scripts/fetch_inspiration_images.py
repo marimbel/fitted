@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""
+fetch_inspiration_images.py
+
+Automatically finds clothing photos on the web and files them into the
+Inspiration folders, one folder per group / item type / gender:
+
+    inspiration/<Group>/<Item type>/<Feminine_|Masculine_><item-type>/web_<id>.jpg
+    e.g. inspiration/Quiet Luxury/Coats/Feminine_coats/web_3f9a1c2b.jpg
+
+The groups and their item types come from scripts/inspiration_groups.json.
+After fetching, publish them to the site with:
+
+    python3 scripts/build_inspiration_photos.py
+
+SEARCH PROVIDERS (pick with --provider, default "auto"):
+  brave      General web image search (Brave Search API). Needs a free
+             API key from https://api-dashboard.search.brave.com, set as
+             the BRAVE_API_KEY environment variable.
+  openverse  Openly licensed images gathered from across the web
+             (Openverse API, run by WordPress). No key needed.
+  auto       brave if BRAVE_API_KEY is set, otherwise openverse.
+
+  Images found by general web search usually belong to whoever took
+  them. Every download is logged with its source page in a _sources.json
+  file next to it, so any photo can be traced, credited or removed
+  later. Openverse only returns Creative Commons / public-domain images.
+
+TOP-UP, NOT OVERWRITE: a folder that already holds --per-folder photos
+(e.g. your hand-picked Fall photos) is skipped, and a folder with fewer
+is only topped up. So re-running is safe, and a run cut short by a rate
+limit just continues where it stopped.
+
+Examples (run from the repo root):
+    python3 scripts/fetch_inspiration_images.py --dry-run
+    python3 scripts/fetch_inspiration_images.py --groups "Quiet Luxury" Streetwear
+    BRAVE_API_KEY=xxxx python3 scripts/fetch_inspiration_images.py --per-folder 10
+
+Requires Pillow (pip install Pillow); everything else is built in.
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from PIL import Image
+
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inspiration_groups.json")
+INSPIRATION_DIR = "inspiration"
+USER_AGENT = "FittedInspirationFetcher/1.0 (CS651 student project)"
+MIN_WIDTH = 400  # skip thumbnails and icons
+MAX_BYTES = 15 * 1024 * 1024
+
+# Base URLs can be overridden (used by the automated test with a fake server).
+BRAVE_URL = os.environ.get("FITTED_BRAVE_URL", "https://api.search.brave.com/res/v1/images/search")
+OPENVERSE_URL = os.environ.get("FITTED_OPENVERSE_URL", "https://api.openverse.org/v1/images/")
+
+
+class RateLimited(Exception):
+    """The search API said 'too many requests' -- stop and resume later."""
+
+
+# --------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------
+
+def slug(text):
+    return "-".join("".join(ch if ch.isalnum() else " " for ch in text.lower()).split())
+
+
+def clean(name):
+    return " ".join(name.split())
+
+
+def http_get(url, headers=None, timeout=20):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read(MAX_BYTES + 1), response.headers.get("Content-Type", "")
+
+
+def get_json(url, headers=None):
+    try:
+        body, _ = http_get(url, headers)
+    except urllib.error.HTTPError as err:
+        if err.code == 429:
+            raise RateLimited(url) from err
+        raise
+    return json.loads(body.decode("utf-8"))
+
+
+# --------------------------------------------------------------------------
+# Search providers -- each returns a list of candidate dicts:
+#   {"image_url", "page_url", "title", "creator", "license", "width", "height"}
+# --------------------------------------------------------------------------
+
+def search_brave(query, count, api_key):
+    params = urllib.parse.urlencode({"q": query, "count": min(max(count, 20), 100), "safesearch": "strict"})
+    data = get_json(f"{BRAVE_URL}?{params}", {"Accept": "application/json", "X-Subscription-Token": api_key})
+    candidates = []
+    for result in data.get("results", []):
+        props = result.get("properties") or {}
+        image_url = props.get("url") or (result.get("thumbnail") or {}).get("src")
+        if not image_url:
+            continue
+        candidates.append({
+            "image_url": image_url,
+            "page_url": result.get("url", ""),
+            "title": result.get("title", ""),
+            "creator": result.get("source", ""),
+            "license": "unknown (general web result)",
+            "width": props.get("width"),
+            "height": props.get("height"),
+        })
+    return candidates
+
+
+def search_openverse(query, count):
+    params = urllib.parse.urlencode({"q": query, "page_size": min(max(count, 10), 20), "mature": "false"})
+    data = get_json(f"{OPENVERSE_URL}?{params}")
+    candidates = []
+    for result in data.get("results", []):
+        if not result.get("url"):
+            continue
+        license_name = f"CC {result.get('license', '').upper()} {result.get('license_version', '')}".strip()
+        candidates.append({
+            "image_url": result["url"],
+            "page_url": result.get("foreign_landing_url", ""),
+            "title": result.get("title", ""),
+            "creator": result.get("creator", ""),
+            "license": license_name,
+            "width": result.get("width"),
+            "height": result.get("height"),
+        })
+    return candidates
+
+
+# --------------------------------------------------------------------------
+# Folders
+# --------------------------------------------------------------------------
+
+def find_or_make_dir(parent, wanted_name):
+    """Reuse an existing folder whose name matches ignoring stray spaces /
+    case (e.g. 'Shoes ' or 'fall'), otherwise create it."""
+    os.makedirs(parent, exist_ok=True)
+    for name in os.listdir(parent):
+        if clean(name).lower() == clean(wanted_name).lower() and os.path.isdir(os.path.join(parent, name)):
+            return os.path.join(parent, name)
+    path = os.path.join(parent, wanted_name)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def gender_dir(category_dir, gender, category):
+    """Existing Feminine_*/Masculine_* folder if there is one, else a new one."""
+    prefix = "feminine" if gender == "Women" else "masculine"
+    for name in sorted(os.listdir(category_dir)):
+        if name.lower().startswith(prefix) and os.path.isdir(os.path.join(category_dir, name)):
+            return os.path.join(category_dir, name)
+    path = os.path.join(category_dir, f"{prefix.title()}_{slug(category)}")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def existing_photos(folder):
+    return [n for n in os.listdir(folder) if not n.startswith((".", "_")) and os.path.isfile(os.path.join(folder, n))]
+
+
+def load_sources(folder):
+    path = os.path.join(folder, "_sources.json")
+    if os.path.exists(path):
+        with open(path) as f:
+            return json.load(f)
+    return []
+
+
+def save_sources(folder, sources):
+    with open(os.path.join(folder, "_sources.json"), "w") as f:
+        json.dump(sources, f, indent=2)
+
+
+def index_existing():
+    hashes, urls = set(), set()
+    if not os.path.isdir(INSPIRATION_DIR):
+        return hashes, urls
+    for root, _dirs, files in os.walk(INSPIRATION_DIR):
+        for name in files:
+            path = os.path.join(root, name)
+            if name == "_sources.json":
+                urls.update(entry.get("image_url") for entry in load_sources(root))
+            elif not name.startswith((".", "_")):
+                with open(path, "rb") as f:
+                    hashes.add(hashlib.md5(f.read()).hexdigest())
+    return hashes, urls
+
+
+# --------------------------------------------------------------------------
+# Download + validate one candidate
+# --------------------------------------------------------------------------
+
+def download_image(candidate):
+    """Returns (bytes, extension) for a usable photo, or None."""
+    width = candidate.get("width")
+    if isinstance(width, int) and width and width < MIN_WIDTH:
+        return None
+    try:
+        body, content_type = http_get(candidate["image_url"], timeout=25)
+    except Exception:
+        return None
+    if len(body) > MAX_BYTES or (content_type and not content_type.startswith("image/")):
+        return None
+    try:
+        image = Image.open(io.BytesIO(body))
+        image.load()
+    except Exception:
+        return None
+    if image.width < MIN_WIDTH or image.height < MIN_WIDTH * 0.75:
+        return None
+    ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp", "AVIF": "avif"}.get(image.format, "jpg")
+    return body, ext
+
+
+# --------------------------------------------------------------------------
+# Main loop
+# --------------------------------------------------------------------------
+
+def build_jobs(config, only_groups):
+    women_only = set(config.get("women_only", []))
+    wanted = {g.lower() for g in only_groups} if only_groups else None
+    for group in config["groups"]:
+        if wanted and group["title"].lower() not in wanted and group["folder"].lower() not in wanted:
+            continue
+        for category in group["categories"]:
+            genders = ["Women"] if category in women_only else ["Women", "Men"]
+            for gender in genders:
+                word = "women's" if gender == "Women" else "men's"
+                query = f"{group['query']} {word} {category.lower().replace('&', 'and')} fashion"
+                yield group, category, gender, query
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Fetch web photos into the Inspiration folders.")
+    parser.add_argument("--provider", choices=["auto", "brave", "openverse"], default="auto")
+    parser.add_argument("--per-folder", type=int, default=8, help="photos wanted per group/item type/gender (default 8)")
+    parser.add_argument("--groups", nargs="*", help="only these groups, e.g. --groups Fall \"Quiet Luxury\"")
+    parser.add_argument("--dry-run", action="store_true", help="show what would be searched, download nothing")
+    parser.add_argument("--delay", type=float, default=1.1, help="seconds between searches (Brave free plan: 1/sec)")
+    args = parser.parse_args()
+
+    with open(CONFIG_PATH) as f:
+        config = json.load(f)
+
+    api_key = os.environ.get("BRAVE_API_KEY", "").strip()
+    provider = args.provider
+    if provider == "auto":
+        provider = "brave" if api_key else "openverse"
+    if provider == "brave" and not api_key:
+        sys.exit("--provider brave needs a BRAVE_API_KEY environment variable (free key: api-dashboard.search.brave.com)")
+    print(f"Provider: {provider}   photos per folder: {args.per_folder}{'   (dry run)' if args.dry_run else ''}")
+
+    # Every photo and source URL already anywhere under inspiration/, so a
+    # photo is never saved twice -- not even into two different groups.
+    seen_hashes, seen_urls = index_existing()
+    totals = {"searched": 0, "saved": 0, "skipped_full": 0}
+
+    for group, category, gender, query in build_jobs(config, args.groups):
+        group_dir = find_or_make_dir(INSPIRATION_DIR, group["folder"])
+        category_dir = find_or_make_dir(group_dir, category)
+        folder = gender_dir(category_dir, gender, category)
+        have = existing_photos(folder)
+        need = args.per_folder - len(have)
+        label = f"{group['title']} / {category} / {gender}"
+        if need <= 0:
+            totals["skipped_full"] += 1
+            continue
+        if args.dry_run:
+            print(f"  would search: {query!r} -> {label} (needs {need})")
+            continue
+
+        sources = load_sources(folder)
+
+        try:
+            if provider == "brave":
+                candidates = search_brave(query, need * 3, api_key)
+            else:
+                candidates = search_openverse(query, need * 3)
+        except RateLimited:
+            print(f"\nThe {provider} API is rate-limiting us. Saved so far is kept -- re-run later to continue.")
+            break
+        except Exception as err:
+            print(f"  {label}: search failed ({err}); skipping")
+            continue
+        totals["searched"] += 1
+
+        saved = 0
+        for candidate in candidates:
+            if saved >= need:
+                break
+            if candidate["image_url"] in seen_urls:
+                continue
+            seen_urls.add(candidate["image_url"])
+            result = download_image(candidate)
+            if not result:
+                continue
+            body, ext = result
+            digest = hashlib.md5(body).hexdigest()
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
+            file_name = f"web_{digest[:10]}.{ext}"
+            with open(os.path.join(folder, file_name), "wb") as f:
+                f.write(body)
+            sources.append({"file": file_name, "provider": provider, "query": query, **candidate})
+            saved += 1
+
+        save_sources(folder, sources)
+        totals["saved"] += saved
+        print(f"  {label}: saved {saved} (now {len(have) + saved})")
+        time.sleep(args.delay)
+
+    print(
+        f"\nDone: {totals['saved']} photos saved from {totals['searched']} searches; "
+        f"{totals['skipped_full']} folders already full."
+    )
+    if totals["saved"]:
+        print("Next: python3 scripts/build_inspiration_photos.py   (publishes them to the site)")
+
+
+if __name__ == "__main__":
+    main()

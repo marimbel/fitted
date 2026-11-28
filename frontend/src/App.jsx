@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
+import { readClosetIds, writeClosetIds, readInspirationItems } from "./services/closetStorage.js";
 import Navbar from "./components/Navbar.jsx";
 import SpaTabs from "./components/SpaTabs.jsx";
 import FittingRoomPage from "./pages/FittingRoomPage.jsx";
@@ -47,7 +48,17 @@ export default function App() {
   // the new value.
   const [photo, setPhoto] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [favoriteIds, setFavoriteIds] = useState([]);
+  // My Closet: saved product ids. Starts from (and is saved back to)
+  // localStorage -- see services/closetStorage.js -- so it survives
+  // reloads and includes items saved on the Inspiration page. Passing a
+  // FUNCTION to useState makes React read storage only on first render.
+  const [favoriteIds, setFavoriteIds] = useState(() => readClosetIds());
+  const [inspirationItems] = useState(() => readInspirationItems());
+
+  // Whenever favoriteIds changes, write it back to localStorage.
+  useEffect(() => {
+    writeClosetIds(favoriteIds);
+  }, [favoriteIds]);
 
   // The Fitting Room's try-on QUEUE -- unlike `selectedProduct` above
   // (a single pointer shared with Shop/My Looks for cross-page
@@ -198,6 +209,7 @@ export default function App() {
                 onSelectProduct={setSelectedProduct}
                 auth={auth}
                 shopProducts={shopProducts}
+                inspirationItems={inspirationItems}
               />
             }
           />

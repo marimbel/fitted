@@ -2,32 +2,40 @@
 """
 build_inspiration_photos.py
 
-Turns raw photos into what the Inspiration (Look Book) page's detail
-views load:
+Turns the raw photos in inspiration/ (hand-picked, or downloaded by
+scripts/fetch_inspiration_images.py) into what the Inspiration (Look
+Book) page's detail views load:
 
   1. web-sized JPEGs in frontend/public/images/inspiration/<page>/, and
   2. frontend/public/js/inspirationPhotos.js, which defines
        window.INSPIRATION_PHOTOS = {
-         fall: { categories: ["Tops", ...], photos: [ {src, category, gender}, ... ] },
+         "quiet-luxury": {
+           title: "Quiet Luxury",
+           categories: ["Knitwear", "Coats", ...],     // section order
+           photos: [ {id, src, category, gender, name, price, source?}, ... ]
+         },
          ...
        }
      for public/js/inspiration.js to read.
 
-SEASON pages come from inspiration/<Season>/<Item type>/...
-    inspiration/Fall/Tops/Feminine_tops/x.webp   -> fall, "Tops", Women
-    inspiration/Fall/Tops/Masculine_tops/x.webp  -> fall, "Tops", Men
-    inspiration/Fall/Tops/Unisex_tops/x.webp     -> fall, "Tops", Unisex
-    inspiration/spring/Light Outerwear/Blazers/x -> spring, "Light Outerwear", Unisex
-  Every item-type folder becomes a section on the season's page, even
-  while it is still empty (the page then says "coming soon" there), so
-  the page's layout always mirrors the folders.
+Which pages exist and how each one is split into item types comes from
+scripts/inspiration_groups.json (shared with the fetch tool). Folder
+layout, per group:
 
-STYLE pages (Shop by Style) come from the LookBuilder example photos
-listed in STYLE_PAGES below -- whole outfits, so they have one section,
-split only by Women / Men.
+    inspiration/<Group>/<Item type>/Feminine_<x>/photo   -> Women
+    inspiration/<Group>/<Item type>/Masculine_<x>/photo  -> Men
+    inspiration/<Group>/<Item type>/Unisex_<x>/photo     -> Unisex
+    inspiration/<Group>/<Item type>/photo                -> Unisex
 
-To add photos: drop them into the right folder, then re-run from the
-repo root:
+Every item type in the config gets a section on its page, even before it
+has photos (the page then says "coming soon"). An item-type folder that
+isn't in the config still shows up, after the configured ones.
+
+Prices are ESTIMATES (the photos aren't real products): a range per item
+type from the config, scaled per group, picked deterministically from the
+photo's content so the same photo always shows the same price.
+
+Re-run after adding photos, from the repo root:
 
     python3 scripts/build_inspiration_photos.py
 
@@ -39,34 +47,26 @@ import os
 
 from PIL import Image, ImageOps
 
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inspiration_groups.json")
 SEASON_SOURCE = "inspiration"
 OUTPUT_DIR = "frontend/public/images/inspiration"
 MANIFEST_PATH = "frontend/public/js/inspirationPhotos.js"
-MAX_SIZE = (600, 800)  # gallery tiles are 3:4 and at most ~400px wide
+MAX_SIZE = (600, 800)
 
-# Style page slug -> folders of outfit photos (gender read from each
-# sub-folder's name: *_masculine / *_feminine / "... men" / "... women").
-STYLE_PAGES = {
-    "business-casual": ["LookAgentBuilder/business_casual"],
-    "streetwear": ["LookAgentBuilder/streetwear"],
+# Whole-outfit photos from the LookBuilder examples, added to these pages
+# as an extra "Outfits" section (Business Casual is only made of these).
+OUTFIT_PAGES = {
+    "business-casual": ("Business Casual", ["LookAgentBuilder/business_casual"]),
+    "streetwear": ("Streetwear", ["LookAgentBuilder/streetwear"]),
 }
-STYLE_CATEGORY = "Looks"
-
-# Item types are shown in this order (anything else goes after, A-Z).
-CATEGORY_ORDER = [
-    "Tops", "Sweaters", "Light Outerwear", "Jackets", "Outerwear", "Snow Wear",
-    "Dresses", "Skirts", "Bottoms", "Pants", "Shorts", "Swimwear",
-    "Shoes", "Footwear", "Accessories", "Looks",
-]
+OUTFIT_CATEGORY = "Outfits"
 
 
 def slug(text):
-    """'Light Outerwear' -> 'light-outerwear'."""
     return "-".join("".join(ch if ch.isalnum() else " " for ch in text.lower()).split())
 
 
 def clean(name):
-    """Folder names sometimes end in a stray space ('Shoes ')."""
     return " ".join(name.split())
 
 
@@ -83,42 +83,52 @@ def gender_from(names):
     return "Unisex"
 
 
-def category_sort_key(category):
-    if category in CATEGORY_ORDER:
-        return (CATEGORY_ORDER.index(category), "")
-    return (len(CATEGORY_ORDER), category.lower())
+def estimate_price(config, group_title, category, digest):
+    ranges = config.get("price_ranges", {})
+    name = category.lower()
+    low, high = next((ranges[k] for k in ranges if not k.startswith("_") and k in name), (40, 150))
+    multiplier = config.get("price_multipliers", {}).get(group_title, 1.0)
+    position = int(digest[:8], 16) / 0xFFFFFFFF  # 0..1, stable for this photo
+    price = (low + (high - low) * position) * multiplier
+    return int(round(price / 5.0) * 5) or 5
 
 
 class Publisher:
-    """Resizes photos into OUTPUT_DIR/<page>/ and records them."""
-
-    def __init__(self):
+    def __init__(self, config):
+        self.config = config
         self.pages = {}
         self.written = set()
 
-    def page(self, page_slug):
-        return self.pages.setdefault(page_slug, {"categories": set(), "photos": [], "hashes": set()})
+    def page(self, page_slug, title):
+        return self.pages.setdefault(
+            page_slug, {"title": title, "categories": [], "photos": [], "hashes": set()}
+        )
 
-    def add(self, page_slug, path, category, gender):
-        page = self.page(page_slug)
-        page["categories"].add(category)
-        with open(path, "rb") as source:
-            digest = hashlib.md5(source.read()).hexdigest()
+    def add_category(self, page_slug, title, category):
+        page = self.page(page_slug, title)
+        if category not in page["categories"]:
+            page["categories"].append(category)
+
+    def add(self, page_slug, title, path, category, gender, source=None):
+        page = self.page(page_slug, title)
+        self.add_category(page_slug, title, category)
+        with open(path, "rb") as f:
+            digest = hashlib.md5(f.read()).hexdigest()
         if digest in page["hashes"]:
-            return  # the same photo saved twice on this page
+            return
         try:
             image = Image.open(path)
             image.load()
         except Exception:
-            return  # not an image (.DS_Store etc.)
+            return
         page["hashes"].add(digest)
 
-        base = slug(os.path.splitext(os.path.basename(path))[0])
+        base = slug(os.path.splitext(os.path.basename(path))[0])[:40]
         file_name = f"{slug(category)}-{gender.lower()}-{base}.jpg"
         out_dir = os.path.join(OUTPUT_DIR, page_slug)
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, file_name)
-        if out_path in self.written:  # same file name in two folders
+        if out_path in self.written:
             file_name = f"{slug(category)}-{gender.lower()}-{base}-{digest[:6]}.jpg"
             out_path = os.path.join(out_dir, file_name)
 
@@ -126,52 +136,71 @@ class Publisher:
         image.thumbnail(MAX_SIZE)
         image.save(out_path, "JPEG", quality=80, optimize=True)
         self.written.add(out_path)
-        page["photos"].append(
-            {"src": f"/images/inspiration/{page_slug}/{file_name}", "category": category, "gender": gender}
-        )
+
+        photo = {
+            "id": f"insp-{page_slug}-{digest[:10]}",  # stable id for My Closet
+            "src": f"/images/inspiration/{page_slug}/{file_name}",
+            "category": category,
+            "gender": gender,
+            "name": f"{title} {category}",
+            "price": estimate_price(self.config, title, category, digest),
+        }
+        if source and source.get("page_url"):
+            photo["source"] = source["page_url"]
+        page["photos"].append(photo)
 
 
 def walk_files(top):
     for root, dirs, files in os.walk(top):
         dirs[:] = sorted(d for d in dirs if not d.startswith(("_", ".")))
+        sources = {}
+        if "_sources.json" in files:
+            with open(os.path.join(root, "_sources.json")) as f:
+                sources = {entry.get("file"): entry for entry in json.load(f)}
         for name in sorted(files):
             if not name.startswith((".", "_")):
-                yield root, os.path.join(root, name)
+                yield root, os.path.join(root, name), sources.get(name)
 
 
-def collect_seasons(pub):
-    if not os.path.isdir(SEASON_SOURCE):
+def find_dir(parent, wanted):
+    if not os.path.isdir(parent):
+        return None
+    for name in os.listdir(parent):
+        if clean(name).lower() == clean(wanted).lower() and os.path.isdir(os.path.join(parent, name)):
+            return os.path.join(parent, name)
+    return None
+
+
+def collect_group(pub, group):
+    title = group["title"]
+    page_slug = slug(title)
+    for category in group["categories"]:
+        pub.add_category(page_slug, title, category)  # section even while empty
+    group_dir = find_dir(SEASON_SOURCE, group["folder"])
+    if not group_dir:
         return
-    for season_name in sorted(os.listdir(SEASON_SOURCE)):
-        season_dir = os.path.join(SEASON_SOURCE, season_name)
-        if not os.path.isdir(season_dir) or season_name.startswith((".", "_")):
+    for category_name in sorted(os.listdir(group_dir)):
+        category_dir = os.path.join(group_dir, category_name)
+        if not os.path.isdir(category_dir) or category_name.startswith((".", "_")):
             continue
-        season = slug(season_name)
-        page = pub.page(season)
-        for category_name in os.listdir(season_dir):
-            category_dir = os.path.join(season_dir, category_name)
-            if not os.path.isdir(category_dir) or category_name.startswith((".", "_")):
-                continue
-            category = clean(category_name)
-            page["categories"].add(category)  # empty folders still get a section
-            for root, path in walk_files(category_dir):
-                below = os.path.relpath(root, category_dir).split(os.sep)
-                below = [] if below == ["."] else below
-                pub.add(season, path, category, gender_from(list(reversed(below))))
+        category = clean(category_name)
+        # Match the config's spelling/case for the section name.
+        category = next((c for c in group["categories"] if c.lower() == category.lower()), category)
+        pub.add_category(page_slug, title, category)
+        for root, path, source in walk_files(category_dir):
+            below = os.path.relpath(root, category_dir).split(os.sep)
+            below = [] if below == ["."] else below
+            pub.add(page_slug, title, path, category, gender_from(list(reversed(below))), source)
 
 
-def collect_styles(pub):
-    for page_slug, folders in STYLE_PAGES.items():
+def collect_outfits(pub):
+    for page_slug, (title, folders) in OUTFIT_PAGES.items():
         for folder in folders:
-            for root, path in walk_files(folder):
-                gender = gender_from([os.path.basename(root)])
-                pub.add(page_slug, path, STYLE_CATEGORY, gender)
+            for root, path, _source in walk_files(folder):
+                pub.add(page_slug, title, path, OUTFIT_CATEGORY, gender_from([os.path.basename(root)]))
 
 
 def remove_stale(pub):
-    """Delete published photos whose source is gone. Only the per-page
-    sub-folders are touched -- the hand-picked card images directly in
-    images/inspiration/ are left alone."""
     not_removed = []
     for entry in os.listdir(OUTPUT_DIR):
         page_dir = os.path.join(OUTPUT_DIR, entry)
@@ -193,22 +222,20 @@ def write_manifest(pub):
         " * inspirationPhotos.js",
         " *",
         " * GENERATED by scripts/build_inspiration_photos.py -- re-run that",
-        " * script instead of editing this file by hand. For each Inspiration",
-        " * detail page (seasons and some styles): its item-type sections in",
-        " * display order, and its photos tagged with item type and gender.",
-        " * inspiration.js reads window.INSPIRATION_PHOTOS to build the page.",
+        " * script instead of editing this file by hand. One entry per",
+        " * Inspiration detail page: its item-type sections in display order,",
+        " * and its photos with an id (for My Closet), item type, gender, name",
+        " * and ESTIMATED price. inspiration.js reads window.INSPIRATION_PHOTOS.",
         " */",
         "window.INSPIRATION_PHOTOS = {",
     ]
     for page_slug in sorted(pub.pages):
         page = pub.pages[page_slug]
-        categories = sorted(page["categories"], key=category_sort_key)
-        photos = sorted(
-            page["photos"],
-            key=lambda p: (category_sort_key(p["category"]), p["gender"], p["src"]),
-        )
+        order = {c: i for i, c in enumerate(page["categories"])}
+        photos = sorted(page["photos"], key=lambda p: (order[p["category"]], p["gender"] != "Women", p["src"]))
         lines.append(f"  {json.dumps(page_slug)}: {{")
-        lines.append(f"    categories: {json.dumps(categories)},")
+        lines.append(f"    title: {json.dumps(page['title'])},")
+        lines.append(f"    categories: {json.dumps(page['categories'])},")
         lines.append("    photos: [")
         lines += [f"      {json.dumps(photo)}," for photo in photos]
         lines.append("    ],")
@@ -219,21 +246,20 @@ def write_manifest(pub):
 
 
 def main():
+    with open(CONFIG_PATH) as f:
+        config = json.load(f)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    pub = Publisher()
-    collect_seasons(pub)
-    collect_styles(pub)
+    pub = Publisher(config)
+    for group in config["groups"]:
+        collect_group(pub, group)
+    collect_outfits(pub)
     not_removed = remove_stale(pub)
     write_manifest(pub)
 
     for page_slug in sorted(pub.pages):
         page = pub.pages[page_slug]
-        print(f"{page_slug}: {len(page['photos'])} photos")
-        for category in sorted(page["categories"], key=category_sort_key):
-            counts = {g: sum(1 for p in page["photos"] if p["category"] == category and p["gender"] == g)
-                      for g in ("Women", "Men", "Unisex")}
-            summary = ", ".join(f"{g} {n}" for g, n in counts.items() if n) or "no photos yet"
-            print(f"  {category}: {summary}")
+        filled = sum(1 for c in page["categories"] if any(p["category"] == c for p in page["photos"]))
+        print(f"{page_slug}: {len(page['photos'])} photos, {filled}/{len(page['categories'])} item types filled")
     if not_removed:
         print(f"Could not delete {len(not_removed)} outdated file(s); remove them by hand:")
         for path in not_removed:

@@ -341,22 +341,159 @@ function renderGallery(pageTitle, page) {
   }
 }
 
+/**
+ * One small item tile: a <button> (so it works with keyboard and screen
+ * readers) showing the photo, its estimated price, and a heart badge if
+ * the item is already in My Closet. Clicking opens the item pop-up.
+ */
 function makeTile(pageTitle, photo) {
-  const tile = document.createElement("div");
-  tile.className = "img-zoom photo-tile detail-tile";
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "insp-tile img-zoom";
+  tile.dataset.itemId = photo.id;
+  tile.setAttribute("aria-label", photo.name + (photo.price ? ", estimated $" + photo.price : "") + " -- open details");
+
   const img = document.createElement("img");
   img.src = photo.src;
-  img.alt = pageTitle + " " + photo.category.toLowerCase() + (photo.gender !== "Unisex" ? " for " + photo.gender.toLowerCase() : "");
+  img.alt = "";
   img.loading = "lazy"; // 100+ photos: only download what scrolls into view
   tile.appendChild(img);
-  if (photo.gender !== "Unisex") {
-    const label = document.createElement("span");
-    label.className = "photo-tile-label";
-    label.textContent = photo.gender;
-    tile.appendChild(label);
+
+  if (photo.price) {
+    const price = document.createElement("span");
+    price.className = "insp-tile-price";
+    price.textContent = "$" + photo.price;
+    tile.appendChild(price);
   }
+  updateTileSavedBadge(tile, isInCloset(photo.id));
+
+  tile.addEventListener("click", () => openItemModal(pageTitle, photo));
   return tile;
 }
+
+function updateTileSavedBadge(tile, saved) {
+  let badge = tile.querySelector(".insp-tile-saved");
+  if (saved && !badge) {
+    badge = document.createElement("span");
+    badge.className = "insp-tile-saved";
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = "\u2665";
+    tile.appendChild(badge);
+  } else if (!saved && badge) {
+    badge.remove();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* My Closet (shared with the React app through localStorage)          */
+/* ------------------------------------------------------------------ */
+// Same two keys as src/services/closetStorage.js in the React app:
+//   fitted.closet.ids   -> ["p03", "insp-fall-3f9a1c2b4d", ...]
+//   fitted.closet.items -> { "insp-fall-...": {id, name, category, price, image} }
+// so anything saved here shows up on the app's My Looks page.
+const CLOSET_IDS_KEY = "fitted.closet.ids";
+const CLOSET_ITEMS_KEY = "fitted.closet.items";
+
+function readStorage(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value == null ? fallback : value;
+  } catch (err) {
+    return fallback; // storage blocked (e.g. private mode) -- just don't remember
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    // storage full or blocked
+  }
+}
+
+function isInCloset(itemId) {
+  return readStorage(CLOSET_IDS_KEY, []).includes(itemId);
+}
+
+/** Adds the item if it isn't saved yet, removes it if it is. Returns the new state. */
+function toggleCloset(photo, pageTitle) {
+  const ids = readStorage(CLOSET_IDS_KEY, []);
+  const items = readStorage(CLOSET_ITEMS_KEY, {});
+  const saved = ids.includes(photo.id);
+  if (saved) {
+    writeStorage(CLOSET_IDS_KEY, ids.filter((id) => id !== photo.id));
+    delete items[photo.id];
+  } else {
+    writeStorage(CLOSET_IDS_KEY, ids.concat(photo.id));
+    // Product-shaped, so My Looks' ProductCard can show it like any other
+    // item. Absolute image URL so it also works from app.html.
+    items[photo.id] = {
+      id: photo.id,
+      name: photo.name,
+      category: photo.category,
+      price: photo.price,
+      image: new URL(photo.src, location.origin).href,
+      source: "Inspiration: " + pageTitle,
+    };
+  }
+  writeStorage(CLOSET_ITEMS_KEY, items);
+  return !saved;
+}
+
+/* ------------------------------------------------------------------ */
+/* Item pop-up                                                         */
+/* ------------------------------------------------------------------ */
+let itemModal = null; // the Bootstrap Modal instance, created on first use
+let modalItem = null; // { photo, pageTitle } currently shown
+
+function openItemModal(pageTitle, photo) {
+  modalItem = { photo: photo, pageTitle: pageTitle };
+  const image = document.getElementById("itemModalImage");
+  image.src = photo.src;
+  image.alt = photo.name;
+  document.getElementById("itemModalGroup").textContent = pageTitle;
+  document.getElementById("itemModalTitle").textContent = photo.category;
+  document.getElementById("itemModalMeta").textContent =
+    (photo.gender === "Unisex" ? "Unisex" : photo.gender + "'s") + " \u00b7 " + photo.category;
+  document.getElementById("itemModalPrice").textContent = photo.price ? "$" + photo.price : "\u2014";
+  const source = document.getElementById("itemModalSource");
+  source.hidden = !photo.source;
+  if (photo.source) source.href = photo.source;
+  renderModalSavedState(isInCloset(photo.id));
+
+  if (!itemModal) itemModal = new bootstrap.Modal(document.getElementById("itemModal"));
+  itemModal.show();
+}
+
+function renderModalSavedState(saved) {
+  const addButton = document.getElementById("itemModalAdd");
+  const heart = document.getElementById("itemModalHeart");
+  addButton.textContent = saved ? "\u2713 In My Closet" : "Add to My Closet";
+  addButton.classList.toggle("btn-dark", !saved);
+  addButton.classList.toggle("btn-outline", saved);
+  heart.classList.toggle("is-active", saved);
+  heart.innerHTML = saved ? "&#9829;" : "&#9825;"; // filled vs outline heart
+  heart.setAttribute("aria-pressed", saved ? "true" : "false");
+  heart.setAttribute("aria-label", saved ? "Remove from My Closet" : "Save to My Closet");
+}
+
+// Both buttons do the same thing -- like the heart and "Add to Closet"
+// button on the app's ProductCard, they show and toggle ONE saved state.
+function handleModalToggle() {
+  if (!modalItem) return;
+  const saved = toggleCloset(modalItem.photo, modalItem.pageTitle);
+  renderModalSavedState(saved);
+  document
+    .querySelectorAll('.insp-tile[data-item-id="' + modalItem.photo.id + '"]')
+    .forEach((tile) => updateTileSavedBadge(tile, saved));
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const addButton = document.getElementById("itemModalAdd");
+  const heart = document.getElementById("itemModalHeart");
+  if (addButton) addButton.addEventListener("click", handleModalToggle);
+  if (heart) heart.addEventListener("click", handleModalToggle);
+});
 
 /** One labelled row of pill buttons; only one pill is active at a time. */
 function makePillRow(label, values, onPick) {
