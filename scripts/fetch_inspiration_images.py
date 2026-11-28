@@ -36,13 +36,16 @@ Examples (run from the repo root):
     python3 scripts/fetch_inspiration_images.py --groups "Quiet Luxury" Streetwear
     BRAVE_API_KEY=xxxx python3 scripts/fetch_inspiration_images.py --per-folder 10
 
-Requires Pillow (pip install Pillow); everything else is built in.
+Requires Pillow and certifi (pip install Pillow certifi); everything else
+is built in. certifi supplies HTTPS certificates, which python.org's macOS
+Python doesn't have by default.
 """
 import argparse
 import hashlib
 import io
 import json
 import os
+import ssl
 import sys
 import time
 import urllib.error
@@ -78,9 +81,24 @@ def clean(name):
     return " ".join(name.split())
 
 
+def make_ssl_context():
+    """Python from python.org on macOS ships without trusted certificates,
+    so every HTTPS request fails with CERTIFICATE_VERIFY_FAILED. If the
+    `certifi` package is installed (pip install certifi), use its
+    up-to-date certificate bundle; otherwise use the system default."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+SSL_CONTEXT = make_ssl_context()
+
+
 def http_get(url, headers=None, timeout=20):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout, context=SSL_CONTEXT) as response:
         return response.read(MAX_BYTES + 1), response.headers.get("Content-Type", "")
 
 
@@ -293,6 +311,12 @@ def main():
             print(f"\nThe {provider} API is rate-limiting us. Saved so far is kept -- re-run later to continue.")
             break
         except Exception as err:
+            if "CERTIFICATE_VERIFY_FAILED" in str(err):
+                sys.exit(
+                    "\nHTTPS certificates aren't set up for this Python. Fix it with:\n"
+                    "    python3 -m pip install certifi\n"
+                    "then run this script again."
+                )
             print(f"  {label}: search failed ({err}); skipping")
             continue
         totals["searched"] += 1
