@@ -99,6 +99,18 @@ export function useGoogleAuth() {
     tokenClientRef.current?.requestAccessToken();
   }
 
+  // Lets a sign-in that happened somewhere else become THE session --
+  // used by the Login page's email + password card (EmailAuthCard.jsx /
+  // services/emailAuthService.js). Setting these two pieces of state is
+  // all it takes: the effect above saves them, and from then on the app
+  // can't tell (and doesn't need to) whether the ID token came from
+  // Google or from Firebase -- the backend accepts either
+  // (middleware/verifyAuthToken.js).
+  function adoptSession({ idToken: newIdToken, profile: newProfile }) {
+    setIdToken(newIdToken);
+    setProfile(newProfile);
+  }
+
   function signOut() {
     setIdToken(null);
     setProfile(null);
@@ -113,6 +125,7 @@ export function useGoogleAuth() {
     isSignedIn: Boolean(idToken && profile),
     accessToken,
     requestPhotosAccess,
+    adoptSession,
     signOut,
   };
 }

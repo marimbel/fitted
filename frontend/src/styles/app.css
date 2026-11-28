@@ -33,6 +33,13 @@
   margin-bottom: 0;
 }
 
+.fitting-room-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
 /* ---- SPA sub-navigation (Shop / Fitting Room / My Looks) ---- */
 .spa-tabs {
   display: flex;
@@ -499,6 +506,35 @@
   margin-bottom: var(--space-xl);
 }
 
+.fitting-room-shop-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.add-styles-trigger {
+  flex-shrink: 0;
+  margin-bottom: var(--space-md);
+}
+
+.style-search-active-term {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  margin-top: calc(-1 * var(--space-sm));
+  margin-bottom: var(--space-md);
+}
+
+.style-search-clear {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent);
+  text-decoration: underline;
+  font-size: inherit;
+  cursor: pointer;
+}
 
 /* ---- Category filter pills ---- */
 .category-filter {
@@ -709,6 +745,14 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* Both of these sections get scrolled to with scrollIntoView() (see
+   FittingRoomPage.jsx). The navbar is sticky, so without this margin
+   the browser would park the section's first lines underneath it. */
+.ai-recommendations,
+.explore-style-results {
+  scroll-margin-top: 110px;
+}
+
 .ai-recommendations-grid {
   display: grid;
   grid-template-columns: 320px 1fr;
@@ -727,50 +771,61 @@
   gap: var(--space-sm);
 }
 
-.google-auth-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-/* ---- "Sign in with Google" popup: a Fitted-styled trigger button
-   (rendered by GoogleSignInButton.jsx) opens this modal, which holds
-   Google's own official button -- that's what actually starts the
-   real OAuth flow in its own popup when clicked. The backdrop is
-   always in the DOM (see that component's doc comment for why) and
-   just toggles visibility with the .is-open class. ---- */
-.google-auth-modal-backdrop {
+/* ---------------------------------------------------------------------
+   Modal.jsx -- generic popup-nested-in-the-page pattern, used by
+   AddStylesModal and LookBuilderModal. Same backdrop/panel/close-button
+   shape as .google-auth-modal* (googleAuth.css), generalized with a size variant.
+   --------------------------------------------------------------------- */
+.fitted-modal-backdrop {
   display: none;
   position: fixed;
   inset: 0;
   background-color: rgba(36, 36, 36, 0.45);
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  /* Above the sticky navbar (Bootstrap's .sticky-top is z-index 1020),
+     so a tall popup's title and close button are never hidden under it. */
+  z-index: 1100;
   padding: var(--space-md);
+  overflow-y: auto;
 }
 
-.google-auth-modal-backdrop.is-open {
+.fitted-modal-backdrop.is-open {
   display: flex;
 }
 
-.google-auth-modal {
+.fitted-modal {
   position: relative;
   background-color: var(--color-card);
   border-radius: var(--radius-md);
   box-shadow: 0 12px 40px rgba(36, 36, 36, 0.18);
   padding: var(--space-xl) var(--space-lg) var(--space-lg);
   width: 100%;
-  max-width: 360px;
-  text-align: center;
+  max-height: calc(100vh - 2 * var(--space-md));
+  overflow-y: auto;
 }
 
-.google-auth-modal-title {
+.fitted-modal-md {
+  max-width: 420px;
+}
+
+.fitted-modal-lg {
+  max-width: 720px;
+  text-align: left;
+}
+
+.fitted-modal-title {
   font-family: var(--font-serif);
   font-size: 1.15rem;
   margin-bottom: var(--space-md);
+  text-align: center;
 }
 
-.google-auth-modal-close {
+.fitted-modal-lg .fitted-modal-title {
+  text-align: left;
+}
+
+.fitted-modal-close {
   position: absolute;
   top: var(--space-xs);
   right: var(--space-sm);
@@ -781,28 +836,68 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   padding: var(--space-xs);
+  z-index: 1;
 }
 
-.google-auth-modal-close:hover {
+.fitted-modal-close:hover {
   color: var(--color-text);
 }
 
-.google-auth-signed-in {
-  padding: var(--space-sm);
+/* ---- AddStylesModal ---- */
+.add-styles-subtitle {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+  margin-bottom: var(--space-md);
+}
+
+.add-styles-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.add-styles-input {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
-.google-auth-profile {
-  font-size: 0.9rem;
-  margin-bottom: var(--space-xs);
+.add-styles-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
 }
 
-.google-auth-actions {
+.add-styles-hint {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+  margin-top: var(--space-xs);
+}
+
+.add-styles-divider {
   display: flex;
-  gap: var(--space-xs);
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.add-styles-divider::before,
+.add-styles-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-border);
 }
 
 .style-request-recorder {
@@ -886,6 +981,224 @@
   font-size: 0.82rem;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-sm);
+}
+
+/* ---- Explore Your Style (ExploreStyleModal.jsx) ---- */
+.explore-style-trigger {
+  margin-top: var(--space-sm);
+}
+
+.explore-style-subtitle {
+  font-size: 0.95rem;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-md);
+}
+
+.explore-style-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-sm);
+}
+
+.explore-style-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  text-align: left;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.explore-style-choice:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-card);
+}
+
+.explore-style-choice-title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  color: var(--color-text);
+}
+
+.explore-style-choice-desc {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.explore-style-item-choice {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.explore-style-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-sm);
+}
+
+.explore-style-back {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.explore-style-back:hover {
+  color: var(--color-text);
+}
+
+.explore-style-archetype-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-sm);
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.explore-style-archetype-tile {
+  text-align: center;
+}
+
+.explore-style-archetype-button {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: none;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.explore-style-archetype-button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.explore-style-archetype-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.explore-style-archetype-button img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  display: block;
+}
+
+.explore-style-archetype-title {
+  display: block;
+  font-size: 0.82rem;
+  padding: 0.4rem 0.2rem;
+  color: var(--color-text);
+}
+
+.explore-style-archetype-link {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+
+/* ---- StyleScoutResultsPanel ---- */
+.explore-style-results:empty {
+  display: none;
+}
+
+.style-scout-results {
+  margin: var(--space-lg) 0;
+}
+
+.style-scout-reason {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-xs);
+}
+
+/* ---- LookBuilderModal ---- */
+.lookbuilder-progress {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-md);
+  text-align: center;
+}
+
+.lookbuilder-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.lookbuilder-pair-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.lookbuilder-pair-choice:hover {
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+}
+
+/* Portrait tiles, capped by viewport height so both photos AND the
+   "I prefer this" label stay on screen without scrolling the popup. */
+.lookbuilder-pair-choice img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 48vh;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+
+.lookbuilder-pair-cta {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--color-accent);
+  padding: var(--space-sm);
+  text-align: center;
+}
+
+/* The quiz's result, shown above "Get AI Style Recommendations". */
+.lookbuilder-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  margin-bottom: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-secondary);
+  font-size: 0.88rem;
+}
+
+.lookbuilder-summary-thumbs {
+  display: flex;
+  gap: 4px;
+}
+
+.lookbuilder-summary-thumbs img {
+  width: 40px;
+  height: 52px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px;
 }
 
 .saved-looks-section {

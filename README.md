@@ -44,6 +44,11 @@ rather than a generic SaaS dashboard.
   reasoning call (see **AI Agent Architecture**)
 - **Google Identity Services + Google Photos Picker API** — real
   Google sign-in and photo import
+- **Firebase Authentication** (`firebase` in the browser,
+  `firebase-admin` on the server) — the second real sign-in: email +
+  password accounts (see **Authentication & Security**)
+- **express-rate-limit** — per-IP request limits on the API (see
+  **Authentication & Security**)
 - **@imgly/background-removal** (client-side WASM/ONNX, `frontend/src/hooks/useBackgroundRemoval.js`) —
   strips the backdrop out of the real try-on image in the browser so only
   the person's silhouette sits on the Stage's chosen color; no server
@@ -178,7 +183,33 @@ All components live in `src/components/`:
   shared `useGoogleAuth` hook.
 - **FavoritesButton** — the reusable heart-icon toggle used inside
   ProductCard.
-- **LoginForm** / **RegisterForm** — the Login page's two forms.
+- **LoginForm** / **RegisterForm** — the Login page's two Project 1
+  demo forms (never contact a server, by design).
+- **EmailAuthCard** — the Login page's REAL email + password card
+  (sign in / create account), backed by Firebase Authentication through
+  `services/emailAuthService.js`.
+- **Modal** — the generic "popup nested in the page" (backdrop + panel
+  + close button) the three popups below are built on. It's a real DOM
+  element inside the React tree, never a new window.
+- **AddStylesModal** — the Fitting Room's "+ Add more Styles" popup: a
+  search box you can type into, or (signed in) speak into, reusing
+  StyleRequestRecorder. Typed text filters the product grid and, when
+  signed in, is parsed by Gemini into the same structured style request
+  a voice recording produces (`POST /api/audio/parse-text`).
+- **ExploreStyleModal** — "Explore Your Style": asks whether to explore
+  *by style* (the Inspiration page's archetypes — coastal minimalism,
+  quiet luxury, … — each one a real StyleScout call using that
+  archetype's photo, plus a link to it in Inspiration) or *by item*
+  (tops, outerwear, dresses, bottoms, shoes — a shortcut into the
+  category filter).
+- **StyleScoutResultsPanel** — shows what StyleScout matched for the
+  chosen archetype.
+- **LookBuilderModal** — the "LookBuilder" photo quiz: Men / Women /
+  Unisex → up to five "which do you prefer?" photo pairs (the example
+  photos in `LookAgentBuilder/`, tagged by style) → season → the kind
+  of piece for that season. The answers become a style request for the
+  same agent pipeline a spoken request feeds, and are saved to the
+  user's Firestore profile as preferences.
 
 ## React State Demonstrations
 
@@ -296,6 +327,91 @@ production build locally with:
 ```bash
 npm run preview
 ```
+
+## Authentication & Security
+
+**Two real ways to sign in**, both on the Login page, both ending in the
+same place:
+
+| | Sign in with Google | Email + password |
+|---|---|---|
+| Who checks the credentials | Google Identity Services | Firebase Authentication |
+| What the browser gets | a Google ID token | a Firebase ID token |
+| How the backend verifies it | `google-auth-library` (`middleware/verifyGoogleToken.js`) | Firebase **Admin SDK** (`config/firebaseAdmin.js`) |
+| The user's `uid` | Google's `sub` | the Firebase uid |
+
+Every protected route uses one middleware, `middleware/verifyAuthToken.js`,
+which accepts either token and sets the same `req.user`, so the rest of
+the backend never needs to know which kind of account it is. Everything
+a user owns lives under `users/{uid}` in Firestore either way. (The two
+are separate accounts — signing in with Google and with email using the
+same address gives two profiles; they aren't linked.)
+
+**Where the password goes.** It is typed in the browser and sent by the
+Firebase client SDK, over HTTPS, directly to Firebase Authentication,
+which salts and hashes it (scrypt) before storing it. It never reaches
+Fitted's Express server and is never written to Firestore or
+`localStorage` — so there is no password for our code to encrypt, and
+none of ours to leak. That is the answer to "encryption on the client
+side / server side": HTTPS encrypts it in transit, Firebase hashes it
+at rest, and our own code deliberately never handles it.
+
+**Email sign-up, step by step** (`services/emailAuthService.js` →
+`backend/routes/auth.js`):
+1. `createUserWithEmailAndPassword` — Firebase creates the account and
+   returns an ID token.
+2. `POST /api/auth/register` with that token — the Admin SDK verifies
+   it, the profile is written to Firestore at `users/{uid}`
+   (`email`, `name`, `username`, `preferences`, `createdAt`,
+   `lastLoginAt`), and the response is
+   `{ success: true, message: "User account created", user }`.
+3. Signing in later is `signInWithEmailAndPassword` →
+   `POST /api/auth/login`, which records `lastLoginAt` and returns the
+   saved profile.
+4. `PUT /api/auth/preferences` saves style preferences (today: the
+   LookBuilder quiz's gender / style / season / category) on the same
+   profile document, for either kind of account.
+
+**Rate limiting / "what about DDoS?"** `middleware/rateLimiters.js`
+(express-rate-limit) caps requests per IP: 1,000 per 15 minutes across
+`/api`, and 30 per 15 minutes on register/login. Past the limit the
+answer is `429 Too Many Requests` before any route code (or any paid
+Gemini / Vertex AI call) runs. That covers a runaway script or a
+brute-force attempt; Firebase also throttles repeated bad passwords on
+its side, and Cloud Run absorbs ordinary spikes by scaling. A genuine
+distributed attack is handled in front of the app (Cloud Armor on a
+load balancer), which is outside this project's scope.
+
+**One-time Firebase setup** (needed before the email card works — until
+then it shows a "not set up yet" note and Google sign-in is unaffected):
+1. In the [Firebase console](https://console.firebase.google.com), *Add
+   project* → choose the existing Google Cloud project
+   (`fitted-project2`), so Firebase and Firestore share one project.
+2. *Build → Authentication → Sign-in method* → enable **Email/Password**.
+3. *Project settings → Your apps → Web app* → copy `apiKey`,
+   `authDomain`, `projectId` into `frontend/.env` **and**
+   `frontend/.env.production` as `VITE_FIREBASE_API_KEY`,
+   `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (these
+   identify the project; they are not secrets).
+4. *Authentication → Settings → Authorized domains* → add the deployed
+   `*.run.app` domain (localhost is there by default).
+5. Redeploy. No new backend env var is needed when Firebase lives in
+   the same project as `GCP_PROJECT_ID`.
+
+## LookBuilder example photos
+
+The photo quiz uses the pictures in `LookAgentBuilder/`, one folder per
+style + gender (`streetwear men/`, `businesscasualwomen/`, …). To add
+or change photos, edit those folders and run:
+
+```bash
+python3 scripts/build_lookbuilder_photos.py   # needs: pip install Pillow
+```
+
+It writes web-sized copies to `frontend/public/images/lookbuilder/` and
+regenerates `frontend/src/data/lookBuilderPhotos.js` (which photo is
+which style/gender). The seasons and per-season categories the quiz
+asks about live in `frontend/src/data/lookBuilderTaxonomy.js`.
 
 ## Docker Deployment
 

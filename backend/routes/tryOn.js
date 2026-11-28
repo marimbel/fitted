@@ -27,14 +27,14 @@
  * -- these are real, billed Gemini/Vertex AI calls, not free endpoints.
  */
 import { Router } from "express";
-import { verifyGoogleToken } from "../middleware/verifyGoogleToken.js";
+import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
 import { generateTryOnImage } from "../services/virtualTryOnService.js";
 import { generateImaginedAngle } from "../services/imaginedAngleService.js";
 import { fetchImageAsBase64 } from "../utils/fetchImage.js";
 
 const router = Router();
 
-router.post("/", verifyGoogleToken, async (req, res) => {
+router.post("/", verifyAuthToken, async (req, res) => {
   try {
     const { personImageBase64, productImageUrl } = req.body;
     if (!personImageBase64 || !productImageUrl) {
@@ -49,7 +49,7 @@ router.post("/", verifyGoogleToken, async (req, res) => {
   }
 });
 
-router.post("/imagine-angle", verifyGoogleToken, async (req, res) => {
+router.post("/imagine-angle", verifyAuthToken, async (req, res) => {
   try {
     const { frontImageBase64, mimeType, angle } = req.body;
     if (!frontImageBase64 || !angle) {

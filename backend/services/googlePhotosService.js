@@ -22,7 +22,7 @@ const PICKER_API_BASE = "https://photospicker.googleapis.com/v1";
 
 // `label` names the call for analytics/logs (e.g. "CreateSession"); `uid`
 // ties the GA4 event to a real user (routes/photos.js passes
-// req.user.uid, set by verifyGoogleToken). Every Picker API call funnels
+// req.user.uid, set by verifyAuthToken). Every Picker API call funnels
 // through this one function, same idea as geminiService.generateStructured.
 async function pickerFetch(path, accessToken, options = {}, label = "PickerCall", uid = "server") {
   const startedAt = Date.now();

@@ -326,6 +326,65 @@ body.inspiration-page .fitted-navbar .navbar-toggler {
   font-size: 0.95rem;
 }
 
+/* Season gallery filters (built by inspiration.js when a season has real
+   photos). Same pill look as the Fitting Room's CategoryFilter. */
+.insp-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: var(--space-md);
+}
+
+.insp-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.insp-filter-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  min-width: 5.5rem;
+}
+
+.insp-pill {
+  font-size: 0.82rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-card);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.insp-pill:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.insp-pill.is-active {
+  background-color: var(--color-dark);
+  border-color: var(--color-dark);
+  color: #ffffff;
+}
+
+.insp-filter-count {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.insp-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--color-text-secondary);
+  padding: var(--space-lg) 0;
+}
+
 .detail-note {
   font-size: 0.82rem;
   font-style: italic;

@@ -17,3 +17,9 @@ wiki-pages/
 Fitted Project 2 Mockups.html
 Fitted — Project 2 Proposal.pdf
 DockerContainer/
+
+# The LookBuilder quiz ships the web-sized copies in
+# frontend/public/images/lookbuilder/ -- the full-size originals and the
+# script that converts them are not needed inside the image.
+LookAgentBuilder/
+scripts/

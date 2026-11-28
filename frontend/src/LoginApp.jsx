@@ -3,23 +3,31 @@ import Navbar from "./components/Navbar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import GoogleSignInButton from "./components/GoogleSignInButton.jsx";
+import EmailAuthCard from "./components/EmailAuthCard.jsx";
 import { useGoogleAuth } from "./hooks/useGoogleAuth.js";
 
 /**
  * LoginApp.jsx
  *
- * Root component for the Login page. Two separate sign-in experiences
- * live here, intentionally kept apart:
+ * Root component for the Login page. Three sign-in experiences live
+ * here -- two real ones, and the Project 1 demo, intentionally kept
+ * apart:
  *
  *   1. Google Sign-In (useGoogleAuth, same hook the Fitting Room uses)
- *      -- Fitted's REAL authentication. Signing in here is saved to
+ *      -- real authentication. Signing in here is saved to
  *      localStorage (see services/authSession.js) so it's already
  *      active when the user navigates to Try Fitted, without having
  *      to sign in a second time.
- *   2. The simulated username/password + Create Account flow below it
- *      -- a Project 1 course requirement, never connected to a real
- *      backend on purpose (see the state notes below). Kept exactly
- *      as originally built so that graded behavior doesn't change.
+ *   2. Email + password (EmailAuthCard.jsx) -- also real: Firebase
+ *      Authentication creates the account and keeps the (hashed)
+ *      password, the backend saves the profile in Firestore. A
+ *      successful sign-in is handed to the SAME session as Google's
+ *      (auth.adoptSession), so the rest of the site treats both alike.
+ *   3. The simulated username/password + Create Account flow below
+ *      them -- a Project 1 course requirement, never connected to a
+ *      real backend on purpose (see the state notes below). Kept
+ *      exactly as originally built so that graded behavior doesn't
+ *      change.
  *
  *   - `username` / `password`   -> the LOGIN form's controlled values
  *   - `isRegistering`           -> whether the "Create Account" panel is shown
@@ -38,12 +46,22 @@ export default function LoginApp() {
   const [password, setPassword] = useState("");
   const [isRegistering, setIsRegistering] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  // The backend's answer after a real email sign-up ("User account
+  // created"), shown once in the signed-in card.
+  const [accountMessage, setAccountMessage] = useState("");
 
   // Fitted's real authentication -- independent of the simulated form
   // below. A session saved here (or restored from an earlier sign-in
   // on another page) is what Try Fitted's Google Sign-In panel reads
   // too, via the same localStorage-backed session in authSession.js.
   const auth = useGoogleAuth();
+
+  // A real email + password sign-in/sign-up finished (EmailAuthCard):
+  // make it the site-wide session, exactly like a Google sign-in.
+  function handleEmailSignedIn({ idToken, profile, message }) {
+    auth.adoptSession({ idToken, profile });
+    setAccountMessage(message === "User account created" ? "User account created — you're signed in." : "");
+  }
 
   function handleAccountCreated(newAccount) {
     // Copy the freshly "created" credentials into the login form's state.
@@ -68,12 +86,15 @@ export default function LoginApp() {
       <Navbar activePage="login" />
 
       <div className="container-fitted auth-shell">
-        {/* ---- Real authentication: Google Sign-In ---- */}
+        {/* ---- Real authentication. This first card is the Google
+             sign-in button while signed out, and the "who's signed in /
+             sign out" panel once signed in (by either method). ---- */}
         <div className="auth-card google-auth-card">
-          <h2 className="h5">Sign in with Google</h2>
+          <h2 className="h5">{auth.isSignedIn ? "You're signed in" : "Sign in with Google"}</h2>
           <p className="auth-subtext">
-            Fitted's real sign-in — used to save your looks and connect Google Photos in the
-            Fitting Room. Carries over automatically once you're signed in here.
+            {auth.isSignedIn
+              ? accountMessage || "Your sign-in carries over to Try Fitted automatically."
+              : "Used to save your looks and connect Google Photos in the Fitting Room. Carries over automatically once you're signed in here."}
           </p>
           <GoogleSignInButton auth={auth} />
           {auth.isSignedIn && (
@@ -83,8 +104,19 @@ export default function LoginApp() {
           )}
         </div>
 
+        {/* ---- Real authentication, option 2: email + password. Only
+             offered while signed out. ---- */}
+        {!auth.isSignedIn && (
+          <>
+            <div className="auth-divider">
+              <span>or with email</span>
+            </div>
+            <EmailAuthCard onSignedIn={handleEmailSignedIn} />
+          </>
+        )}
+
         <div className="auth-divider">
-          <span>or use the demo login below</span>
+          <span>Project 1 demo login</span>
         </div>
 
         {/* ---- Simulated login/register flow: a Project 1 course requirement,
