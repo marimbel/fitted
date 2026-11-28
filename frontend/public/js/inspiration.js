@@ -137,6 +137,14 @@ const categoryData = {
     img: "/images/inspiration/edgy.jpg",
     alt: "Leather jacket with a plaid shirt tied at the waist, street style",
   },
+  "business-casual": {
+    kind: "Style",
+    title: "Business Casual",
+    meta: "Archetype",
+    desc: "Polished enough for the office, relaxed enough for after.",
+    img: "/images/inspiration/business-casual/looks-women-bcw1.jpg",
+    alt: "Business casual outfit",
+  },
 };
 
 document.addEventListener("DOMContentLoaded", renderFromUrl);
@@ -179,23 +187,27 @@ function renderFromUrl() {
     '<img src="' + data.img + '" alt="' + data.alt + '" />' +
     '<span class="photo-tile-label">' + data.title + "</span>";
 
-  // Seasons with real photos (generated into window.INSPIRATION_PHOTOS
-  // by scripts/build_inspiration_photos.py -> js/inspirationPhotos.js)
-  // get a filterable gallery. Everything else keeps the placeholder grid.
-  const seasonPhotos = (window.INSPIRATION_PHOTOS || {})[slug];
+  // Pages with generated photos (window.INSPIRATION_PHOTOS, from
+  // scripts/build_inspiration_photos.py -> js/inspirationPhotos.js) get
+  // the real gallery: one section per item type plus a Women / Men /
+  // Unisex choice. Anything else keeps the placeholder grid.
+  const pagePhotos = (window.INSPIRATION_PHOTOS || {})[slug];
   const note = document.querySelector("#detailView .detail-note");
-  if (seasonPhotos && seasonPhotos.length) {
-    document.getElementById("detailMeta").textContent = seasonPhotos.length + " looks";
+  removeGallery();
+  if (pagePhotos) {
+    document.getElementById("detailMeta").textContent = looksLabel(pagePhotos.photos.length);
     if (note) note.hidden = true;
-    renderGallery(data.title, seasonPhotos);
+    document.getElementById("detailGrid").hidden = true;
+    renderGallery(data.title, pagePhotos);
   } else {
     if (note) note.hidden = false;
-    removeGalleryFilters();
+    document.getElementById("detailGrid").hidden = false;
     renderPlaceholderGrid(data);
   }
 
   window.scrollTo(0, 0);
 }
+
 
 /**
  * The six placeholder tiles reuse the same category photo as a stand-in
@@ -215,71 +227,135 @@ function renderPlaceholderGrid(data) {
   }
 }
 
-/**
- * Real-photo gallery for a season: a row of Category pills and a row of
- * Women / Men pills above the grid. The chosen filters live in two plain
- * variables; every click updates one and redraws the grid (the vanilla
- * JS version of the Fitting Room's React CategoryFilter state).
- */
-function renderGallery(seasonTitle, photos) {
-  const categories = ["All"].concat(uniqueValues(photos, "category"));
-  const genders = ["All"].concat(uniqueValues(photos, "gender").filter((g) => g !== "Unisex"));
-  let activeCategory = "All";
-  let activeGender = "All";
+/* ------------------------------------------------------------------ */
+/* Real-photo gallery                                                  */
+/* ------------------------------------------------------------------ */
 
-  // Build (or rebuild) the filter bar right above the grid.
-  removeGalleryFilters();
-  const filters = document.createElement("div");
-  filters.className = "insp-filters";
-  filters.id = "galleryFilters";
-  const categoryRow = makePillRow("Category", categories, (value) => {
-    activeCategory = value;
-    drawGrid();
-  });
-  filters.appendChild(categoryRow);
-  if (genders.length > 2) {
-    filters.appendChild(
-      makePillRow("For", genders, (value) => {
-        activeGender = value;
-        drawGrid();
+// What each "For" choice shows. Unisex = every piece, for anyone;
+// photos filed in a Unisex_<item> folder appear under all three.
+const GENDER_CHOICES = ["Unisex", "Women", "Men"];
+
+function matchesGender(photo, choice) {
+  return choice === "Unisex" || photo.gender === choice || photo.gender === "Unisex";
+}
+
+function looksLabel(count) {
+  if (count === 0) return "Photos coming soon";
+  return count + (count === 1 ? " look" : " looks");
+}
+
+/**
+ * Builds the gallery for one page: a "For" pill row (Unisex / Women /
+ * Men), a row of "Jump to" links, then one <section> per item type
+ * (Tops, Sweaters, ...), in the order the generator script listed them.
+ * The chosen gender lives in one plain variable; clicking a pill updates
+ * it and redraws the sections -- the vanilla-JS version of React state.
+ */
+function renderGallery(pageTitle, page) {
+  const hasGenders = page.photos.some((photo) => photo.gender !== "Unisex");
+  let activeGender = "Unisex";
+
+  const gallery = document.createElement("div");
+  gallery.id = "inspGallery";
+  gallery.className = "insp-gallery";
+
+  const controls = document.createElement("div");
+  controls.className = "insp-filters";
+  if (hasGenders) {
+    controls.appendChild(
+      makePillRow("For", GENDER_CHOICES, (choice) => {
+        activeGender = choice;
+        drawSections();
       })
     );
   }
+  const jumpRow = document.createElement("nav");
+  jumpRow.className = "insp-filter-row insp-jump";
+  jumpRow.setAttribute("aria-label", "Jump to an item type");
+  controls.appendChild(jumpRow);
+  gallery.appendChild(controls);
+
+  const sections = document.createElement("div");
+  gallery.appendChild(sections);
+
   const grid = document.getElementById("detailGrid");
-  grid.parentNode.insertBefore(filters, grid);
+  grid.parentNode.insertBefore(gallery, grid);
+  drawSections();
 
-  drawGrid();
+  function drawSections() {
+    sections.innerHTML = "";
+    jumpRow.innerHTML = '<span class="insp-filter-label">Jump to</span>';
+    jumpRow.hidden = page.categories.length < 2; // style pages have one section
+    let total = 0;
 
-  function drawGrid() {
-    const visible = photos.filter(
-      (photo) =>
-        (activeCategory === "All" || photo.category === activeCategory) &&
-        (activeGender === "All" || photo.gender === activeGender || photo.gender === "Unisex")
-    );
-    grid.innerHTML = "";
-    visible.forEach((photo) => {
-      const tile = document.createElement("div");
-      tile.className = "img-zoom photo-tile detail-tile";
-      const img = document.createElement("img");
-      img.src = photo.src;
-      img.alt = seasonTitle + " " + photo.category.toLowerCase() + " inspiration";
-      img.loading = "lazy"; // 100+ photos: only download what scrolls into view
-      const label = document.createElement("span");
-      label.className = "photo-tile-label";
-      label.textContent = photo.category;
-      tile.appendChild(img);
-      tile.appendChild(label);
-      grid.appendChild(tile);
+    page.categories.forEach((category) => {
+      const photos = page.photos.filter(
+        (photo) => photo.category === category && matchesGender(photo, activeGender)
+      );
+      total += photos.length;
+      const sectionId = "items-" + category.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+      // Jump link
+      const link = document.createElement("a");
+      link.className = "insp-jump-link";
+      link.href = "#" + sectionId;
+      link.textContent = category + (photos.length ? " (" + photos.length + ")" : "");
+      // Scroll in place instead of following the #hash: changing the URL
+      // fires "popstate", which would re-run renderFromUrl() and jump back
+      // to the top of the page.
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        document.getElementById(sectionId).scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      jumpRow.appendChild(link);
+
+      // Section: heading + grid of photos (or a "coming soon" line)
+      const section = document.createElement("section");
+      section.className = "insp-section";
+      section.id = sectionId;
+      const heading = document.createElement("div");
+      heading.className = "insp-section-head";
+      heading.innerHTML = "<h2></h2><span></span>";
+      heading.querySelector("h2").textContent = category;
+      heading.querySelector("span").textContent = looksLabel(photos.length);
+      section.appendChild(heading);
+
+      if (photos.length) {
+        const sectionGrid = document.createElement("div");
+        sectionGrid.className = "detail-grid insp-grid";
+        photos.forEach((photo) => sectionGrid.appendChild(makeTile(pageTitle, photo)));
+        section.appendChild(sectionGrid);
+      } else {
+        const empty = document.createElement("p");
+        empty.className = "insp-empty";
+        const allPhotosHere = page.photos.some((photo) => photo.category === category);
+        empty.textContent = allPhotosHere
+          ? "No " + activeGender.toLowerCase() + "'s " + category.toLowerCase() + " in this edit yet."
+          : "Photos coming soon.";
+        section.appendChild(empty);
+      }
+      sections.appendChild(section);
     });
-    if (!visible.length) {
-      const empty = document.createElement("p");
-      empty.className = "insp-empty";
-      empty.textContent = "Nothing in this edit for that combination yet — try another filter.";
-      grid.appendChild(empty);
-    }
-    const count = document.getElementById("galleryCount");
-    if (count) count.textContent = visible.length + (visible.length === 1 ? " look" : " looks");
+
+    document.getElementById("detailMeta").textContent = looksLabel(total);
   }
+}
+
+function makeTile(pageTitle, photo) {
+  const tile = document.createElement("div");
+  tile.className = "img-zoom photo-tile detail-tile";
+  const img = document.createElement("img");
+  img.src = photo.src;
+  img.alt = pageTitle + " " + photo.category.toLowerCase() + (photo.gender !== "Unisex" ? " for " + photo.gender.toLowerCase() : "");
+  img.loading = "lazy"; // 100+ photos: only download what scrolls into view
+  tile.appendChild(img);
+  if (photo.gender !== "Unisex") {
+    const label = document.createElement("span");
+    label.className = "photo-tile-label";
+    label.textContent = photo.gender;
+    tile.appendChild(label);
+  }
+  return tile;
 }
 
 /** One labelled row of pill buttons; only one pill is active at a time. */
@@ -309,33 +385,23 @@ function makePillRow(label, values, onPick) {
     });
     row.appendChild(pill);
   });
-  if (label === "Category") {
-    const count = document.createElement("span");
-    count.className = "insp-filter-count";
-    count.id = "galleryCount";
-    row.appendChild(count);
-  }
   return row;
 }
 
-function removeGalleryFilters() {
-  const existing = document.getElementById("galleryFilters");
+function removeGallery() {
+  const existing = document.getElementById("inspGallery");
   if (existing) existing.remove();
 }
 
-function uniqueValues(items, key) {
-  return items.map((item) => item[key]).filter((value, i, all) => all.indexOf(value) === i);
-}
-
 /**
- * Keep each season card's "N looks" on the main page in step with the
- * real photo count, for seasons that have photos.
+ * Keep each card's "N looks" on the main page in step with the real
+ * photo count, for pages that have generated photos.
  */
 document.addEventListener("DOMContentLoaded", () => {
-  const allPhotos = window.INSPIRATION_PHOTOS || {};
-  Object.keys(allPhotos).forEach((season) => {
-    const card = document.querySelector('.season-card[href="inspiration.html?category=' + season + '"]');
+  const allPages = window.INSPIRATION_PHOTOS || {};
+  Object.keys(allPages).forEach((pageSlug) => {
+    const card = document.querySelector('.season-card[href="inspiration.html?category=' + pageSlug + '"]');
     const meta = card && card.querySelector(".season-meta span");
-    if (meta) meta.textContent = allPhotos[season].length + " looks";
+    if (meta) meta.textContent = looksLabel(allPages[pageSlug].photos.length);
   });
 });
