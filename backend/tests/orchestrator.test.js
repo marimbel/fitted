@@ -19,9 +19,11 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { runOrchestrator, applyRuleOverride } from "../agents/orchestrator.js";
+import { runOrchestrator, applyRuleOverride, judgeCritiques, SPECIALISTS } from "../agents/orchestrator.js";
 import { checkLookRules } from "../agents/lookRules.js";
-import { styleDnaSchema, lookSetSchema, critiqueSchema } from "../agents/schemas.js";
+import { styleDnaSchema, lookSetSchema, critiqueSchema, planSchema, presenterSchema } from "../agents/schemas.js";
+import { executeToolCalls, shortlistFromToolResults, splitBudget, searchCatalog } from "../agents/tools.js";
+import { updateMemory } from "../agents/memory.js";
 
 // A minimal fake Firestore: just enough of the `db.collection(path).add(data)`
 // chain that runOrchestrator uses, recording what was written so the
@@ -57,13 +59,28 @@ describe("runOrchestrator (the Orchestrator agent)", () => {
       if (schema === critiqueSchema) {
         return { verdict: "pass", issues: [] };
       }
+      if (schema === planSchema) {
+        return {
+          goal: "Easy weekend look",
+          strategy: "Keep it simple and neutral.",
+          toolCalls: [
+            { tool: "searchCatalog", args: JSON.stringify({ category: "Tops", maxPrice: 100 }), why: "need a top" },
+            { tool: "searchCatalog", args: JSON.stringify({ category: "Bottoms" }), why: "need a bottom" },
+            { tool: "splitBudget", args: JSON.stringify({ budget: 200, categories: ["Tops", "Bottoms"] }), why: "price caps" },
+          ],
+        };
+      }
+      if (schema === presenterSchema) {
+        return { notes: [{ lookIndex: 0, note: "Crisp and easy." }] };
+      }
       throw new Error("unexpected schema in test fake");
     };
     const firestore = makeFakeFirestore();
+    const events = [];
 
     const result = await runOrchestrator(
       { uid: "test-user", photoAnalyses: [{ note: "casual outfit" }], styleRequest: { budget: 200, avoid: [] } },
-      { generate, firestore }
+      { generate, firestore, onEvent: (e) => events.push(e) }
     );
 
     assert.equal(result.critique.verdict, "pass");
@@ -71,8 +88,22 @@ describe("runOrchestrator (the Orchestrator agent)", () => {
     assert.equal(result.agentTrace.length, 1);
     assert.equal(result.id, "fake-look-set-id");
 
-    // StyleAnalyst once, then one LookBuilder + one LookCritic call.
-    assert.deepEqual(callLog, [styleDnaSchema, lookSetSchema, critiqueSchema]);
+    // StyleAnalyst, Planner, one LookBuilder, the three critics in
+    // parallel, then Presenter.
+    assert.deepEqual(callLog, [styleDnaSchema, planSchema, lookSetSchema, critiqueSchema, critiqueSchema, critiqueSchema, presenterSchema]);
+
+    // The Planner's tool calls ran, and their results reached the output.
+    assert.equal(result.plan.toolResults.length, 3);
+    assert.deepEqual(result.plan.toolResults[2].output, { Tops: 89, Bottoms: 111 });
+    assert.equal(result.looks[0].stylistNote, "Crisp and easy.");
+
+    // Every step was traced and streamed, ending with the result event.
+    assert.deepEqual(
+      result.steps.map((s) => s.agent),
+      ["Memory", "StyleAnalyst", "Planner", "LookBuilder", "CriticPanel", "Judge", "Presenter", "Memory"]
+    );
+    assert.equal(events.at(-1).type, "result");
+    assert.ok(events.some((e) => e.type === "step" && e.agent === "CriticPanel"));
 
     // The result was actually saved to (the fake) Firestore, under the
     // right user's lookSets subcollection.
@@ -159,5 +190,62 @@ describe("applyRuleOverride (afterAgentCallback)", () => {
 
     const budgetIssues = result.issues.filter((issue) => issue.rule === "budget");
     assert.equal(budgetIssues.length, 1, "should not add a second budget issue on top of the model's own");
+  });
+});
+
+describe("Planner tools (agents/tools.js)", () => {
+  test("searchCatalog filters by category, price and keywords", () => {
+    const tops = searchCatalog({ category: "Tops", maxPrice: 60 });
+    assert.ok(tops.length > 0 && tops.every((p) => p.category === "Tops" && p.price <= 60));
+    assert.ok(searchCatalog({ keywords: ["linen"] }).every((p) => /linen/i.test(p.name)));
+  });
+
+  test("splitBudget divides by typical category weights", () => {
+    assert.deepEqual(splitBudget({ budget: 300, categories: ["Outerwear", "Tops", "Bottoms"] }), { Outerwear: 141, Tops: 71, Bottoms: 88 });
+    assert.deepEqual(splitBudget({ budget: 0, categories: ["Tops"] }), {});
+  });
+
+  test("bad tool calls become errors instead of crashing; shortlist dedupes", () => {
+    const results = executeToolCalls(
+      [
+        { tool: "searchCatalog", args: '{"category":"Tops"}' },
+        { tool: "searchCatalog", args: '{"category":"Tops"}' },
+        { tool: "deleteEverything", args: "{}" },
+        { tool: "splitBudget", args: "not json" },
+        { tool: "recallMemory", args: "{}" },
+      ],
+      { memory: { lessons: ["Stay under budget."] } }
+    );
+    assert.match(results[2].error, /Unknown tool/);
+    assert.match(results[3].error, /valid JSON/);
+    assert.deepEqual(results[4].output.lessons, ["Stay under budget."]);
+    const shortlist = shortlistFromToolResults(results);
+    assert.equal(new Set(shortlist.map((p) => p.id)).size, shortlist.length);
+  });
+});
+
+describe("Judge (merges the specialist critics)", () => {
+  test("passes only if every critic passes, and merges duplicate issues", () => {
+    const issue = { lookIndex: 0, rule: "color", problem: "Clashing reds", fix: "Swap p02" };
+    const merged = judgeCritiques([
+      { critic: "ColorCritic", verdict: "revise", issues: [issue] },
+      { critic: "OccasionCritic", verdict: "pass", issues: [] },
+      { critic: "StyleFitCritic", verdict: "revise", issues: [{ ...issue, problem: "clashing reds" }] },
+    ]);
+    assert.equal(merged.verdict, "revise");
+    assert.equal(merged.issues.length, 1);
+    assert.equal(merged.panel.length, 3);
+    assert.equal(judgeCritiques(SPECIALISTS.map((s) => ({ critic: s.name, verdict: "pass", issues: [] }))).verdict, "pass");
+  });
+});
+
+describe("Memory (agents/memory.js)", () => {
+  test("counts critic rules across runs and turns them into lessons", () => {
+    const first = updateMemory({}, { styleDna: { summary: "a" }, rounds: [{ critique: { issues: [{ rule: "budget" }, { rule: "color" }] } }] });
+    const second = updateMemory(first, { styleDna: { summary: "b" }, rounds: [{ critique: { issues: [{ rule: "budget" }] } }] });
+    assert.equal(second.runs, 2);
+    assert.deepEqual(second.ruleCounts, { budget: 2, color: 1 });
+    assert.match(second.lessons[0], /budget/);
+    assert.equal(second.styleDna.summary, "b");
   });
 });

@@ -104,3 +104,44 @@
   height: 1px;
   background-color: var(--color-border);
 }
+
+/* ---- Email + password card (EmailAuthCard.jsx) -- the second real
+   sign-in, between the Google card and the Project 1 demo forms ---- */
+.email-auth-card {
+  max-width: 420px;
+  margin-bottom: var(--space-lg);
+}
+
+.email-auth-card h2 {
+  font-size: 1.3rem;
+}
+
+.email-auth-error {
+  color: #b0523f;
+  font-size: 0.85rem;
+  margin-bottom: var(--space-sm);
+}
+
+/* A text-style button: switches the card between "sign in" and
+   "create account" without looking like a second primary action. */
+.email-auth-switch {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.email-auth-switch:hover {
+  color: var(--color-text);
+}
+
+/* The "Signed in as ..." panel inside the top card: center its
+   buttons to match the card's centered text. */
+.google-auth-card .google-auth-actions {
+  justify-content: center;
+}

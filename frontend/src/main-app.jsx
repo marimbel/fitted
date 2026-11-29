@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import "./styles/app.css";
+import "./styles/googleAuth.css";
 import { initAnalytics } from "./services/analytics.js";
 
 // GA4 client-side tracking starts here, before anything renders, so the

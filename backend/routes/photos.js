@@ -1,11 +1,11 @@
 /**
  * routes/photos.js
  *
- * All routes here are protected by verifyGoogleToken, which checks the
- * Google ID token (Authorization header) and sets req.user. The
- * *separate* Google OAuth access token needed for the Photos Picker API
- * itself is sent in the request body as `accessToken` — see the comment
- * in middleware/verifyGoogleToken.js for why these are two different
+ * All routes here are protected by verifyAuthToken, which checks the
+ * ID token (Authorization header) and sets req.user. The *separate*
+ * Google OAuth access token needed for the Photos Picker API itself is
+ * sent in the request body as `accessToken` — see the comment in
+ * middleware/verifyGoogleToken.js for why these are two different
  * tokens.
  *
  * POST /api/photos/session        -> create a new Picker session
@@ -13,7 +13,7 @@
  * POST /api/photos/analyze        -> fetch picked photos + run Gemini
  */
 import { Router } from "express";
-import { verifyGoogleToken } from "../middleware/verifyGoogleToken.js";
+import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
 import {
   createPickingSession,
   getSession,
@@ -24,7 +24,7 @@ import { analyzeOutfitPhoto } from "../services/geminiService.js";
 
 const router = Router();
 
-router.post("/session", verifyGoogleToken, async (req, res) => {
+router.post("/session", verifyAuthToken, async (req, res) => {
   try {
     const { accessToken } = req.body;
     if (!accessToken) return res.status(400).json({ error: "accessToken is required" });
@@ -36,7 +36,7 @@ router.post("/session", verifyGoogleToken, async (req, res) => {
   }
 });
 
-router.get("/session/:id", verifyGoogleToken, async (req, res) => {
+router.get("/session/:id", verifyAuthToken, async (req, res) => {
   try {
     const { accessToken } = req.query;
     if (!accessToken) return res.status(400).json({ error: "accessToken query param is required" });
@@ -48,7 +48,7 @@ router.get("/session/:id", verifyGoogleToken, async (req, res) => {
   }
 });
 
-router.post("/analyze", verifyGoogleToken, async (req, res) => {
+router.post("/analyze", verifyAuthToken, async (req, res) => {
   try {
     const { accessToken, sessionId } = req.body;
     if (!accessToken || !sessionId) {

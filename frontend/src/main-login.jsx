@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import LoginApp from "./LoginApp.jsx";
 import "./styles/login.css";
+import "./styles/googleAuth.css";
 import { initAnalytics, trackPageview } from "./services/analytics.js";
 
 initAnalytics();

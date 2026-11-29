@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import PhotoUploader from "../components/PhotoUploader.jsx";
 import SelectedProduct from "../components/SelectedProduct.jsx";
 import TryOnPanel from "../components/TryOnPanel.jsx";
@@ -7,9 +7,19 @@ import ProductGrid from "../components/ProductGrid.jsx";
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
 import StyleRequestRecorder from "../components/StyleRequestRecorder.jsx";
 import LookResultsPanel from "../components/LookResultsPanel.jsx";
+import AddStylesModal from "../components/AddStylesModal.jsx";
+import ExploreStyleModal from "../components/ExploreStyleModal.jsx";
+import LookBuilderModal from "../components/LookBuilderModal.jsx";
+import FindSimilarModal from "../components/FindSimilarModal.jsx";
+import AgentTracePanel from "../components/AgentTracePanel.jsx";
+import { generateLooksLive } from "../services/agentStream.js";
+import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
 import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js";
+import { requestTextStyleRequest } from "../services/styleRequestService.js";
+import { requestStyleScoutByArchetype } from "../services/styleScoutService.js";
+import { savePreferences } from "../services/profileService.js";
 import { apiFetch } from "../services/apiClient.js";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder.js";
 import { trackEvent } from "../services/analytics.js";
@@ -50,6 +60,16 @@ import { logEvent, logError } from "../services/logger.js";
  *   photoAnalyses                 - photos imported from the Google
  *                                    Photos tab (GooglePhotosPage.jsx),
  *                                    each already analyzed by Gemini
+ *
+ * There are now FOUR ways to arrive at a `styleRequest` for the agent
+ * pipeline to generate looks from -- record your voice
+ * (StyleRequestRecorder, bottom of the page), type it ("Add more
+ * Styles" -> AddStylesModal.jsx), pick a style you're drawn to
+ * ("Explore Your Style" -> ExploreStyleModal.jsx, a real StyleScout
+ * call), or a pairwise preference quiz ("LookBuilder" ->
+ * LookBuilderModal.jsx). All four end up calling the same
+ * handleGenerateLooks below with the same shape of object -- the entry
+ * point differs, the pipeline it feeds doesn't.
  */
 export default function FittingRoomPage({
   photo,
@@ -59,6 +79,8 @@ export default function FittingRoomPage({
   onRemoveSelectedProduct,
   favoriteIds,
   onToggleFavorite,
+  likedItems = [],
+  onToggleExternalItem,
   auth,
   photoAnalyses,
 }) {
@@ -87,16 +109,63 @@ export default function FittingRoomPage({
   // the same reason -- it's imported from the Google Photos tab, not
   // owned by this page. ---
   const recorder = useVoiceRecorder();
+  // Scroll target for the "Get AI Style Recommendations" section --
+  // AddStylesModal.jsx closes itself and scrolls here after a
+  // successful parse, so the user lands on the result (or the hint
+  // explaining what's still needed) instead of wondering what
+  // happened to the popup they just typed/spoke into.
+  const aiRecommendationsRef = useRef(null);
 
   const [styleRequest, setStyleRequest] = useState(null);
   const [lookStatus, setLookStatus] = useState("idle"); // idle | loading | done | error
+  // Live agent trace: finished steps + the one running now (AgentTracePanel).
+  const [agentSteps, setAgentSteps] = useState([]);
+  const [currentAgentStep, setCurrentAgentStep] = useState(null);
   const [lookResult, setLookResult] = useState(null);
   const [lookError, setLookError] = useState(null);
 
+  // --- "Add more Styles" popup (AddStylesModal.jsx): a free-text search
+  // term that filters the product grid client-side (works for anyone,
+  // signed in or not), separate from styleRequest above -- the richer
+  // structured object Gemini extracts, which only makes sense once the
+  // user is signed in and has a photo to build looks from. Typing or
+  // saying something in that popup can set BOTH at once. ---
+  const [styleSearchTerm, setStyleSearchTerm] = useState("");
+  const [isAddStylesOpen, setIsAddStylesOpen] = useState(false);
+
+  // --- Explore Your Style (ExploreStyleModal.jsx): guided "by style" ->
+  // real StyleScout agent call, or "by item" -> the existing category
+  // filter. styleScout* mirrors the idle/loading/done/error shape every
+  // other async call in this file uses (tryOnStatus, lookStatus, ...). ---
+  const [isExploreStyleOpen, setIsExploreStyleOpen] = useState(false);
+  const [styleScoutStatus, setStyleScoutStatus] = useState("idle");
+  const [styleScoutResult, setStyleScoutResult] = useState(null);
+  const [styleScoutError, setStyleScoutError] = useState(null);
+  const [styleScoutArchetype, setStyleScoutArchetype] = useState(null);
+  const exploreResultsRef = useRef(null);
+
+  // --- LookBuilder (LookBuilderModal.jsx): the pairwise "which do you
+  // prefer" quiz -- a second way into the same styleRequest /
+  // handleGenerateLooks pipeline the voice/text/Explore-by-Style paths
+  // already use, built from quiz picks instead of a Gemini parse. ---
+  const [isLookBuilderOpen, setIsLookBuilderOpen] = useState(false);
+  // --- Find Similar Styles (FindSimilarModal.jsx): the agent that finds
+  // real products online like the pieces saved in My Closet.
+  const [isFindSimilarOpen, setIsFindSimilarOpen] = useState(false);
+  // What the last finished quiz learned ({ gender, style, season,
+  // category, likedPhotos, ... }) -- shown as a one-line summary above
+  // the AI recommendations so the result is visible even before the
+  // user has signed in or imported a photo.
+  const [lookBuilderResult, setLookBuilderResult] = useState(null);
+
   const filteredProducts = useMemo(() => {
-    if (activeCategory === "All") return PRODUCTS;
-    return PRODUCTS.filter((product) => product.category === activeCategory);
-  }, [activeCategory]);
+    const byCategory = activeCategory === "All" ? PRODUCTS : PRODUCTS.filter((product) => product.category === activeCategory);
+    const term = styleSearchTerm.trim().toLowerCase();
+    if (!term) return byCategory;
+    return byCategory.filter(
+      (product) => product.name.toLowerCase().includes(term) || product.category.toLowerCase().includes(term)
+    );
+  }, [activeCategory, styleSearchTerm]);
 
   // Queuing/dequeuing a product clears whatever try-on result is
   // currently on the Stage -- otherwise it would keep showing a result
@@ -209,8 +278,15 @@ export default function FittingRoomPage({
     }
   }
 
-  async function handleGenerateLooks() {
-    if (!photoAnalyses.length || !styleRequest) return;
+  async function handleGenerateLooks(requestOverride) {
+    // `requestOverride` lets a style request that was JUST parsed (see
+    // handleAddStylesSubmitted below) be used immediately, instead of
+    // waiting for `setStyleRequest`'s state update to actually land on
+    // the next render -- React doesn't apply it synchronously, so
+    // reading the `styleRequest` state variable right after calling its
+    // setter would still see the OLD value.
+    const effectiveRequest = requestOverride || styleRequest;
+    if (!photoAnalyses.length || !effectiveRequest) return;
     // This click is the clearest "Called Gemini API" moment in the
     // whole app — it kicks off the full StyleAnalyst -> loop(LookBuilder
     // <-> LookCritic) pipeline — so it's the headline example event
@@ -220,11 +296,22 @@ export default function FittingRoomPage({
     try {
       setLookStatus("loading");
       setLookError(null);
-      const result = await apiFetch("/api/looks/generate", {
+      setAgentSteps([]);
+      setCurrentAgentStep(null);
+      // Streams each agent step as it happens (see services/agentStream.js).
+      const result = await generateLooksLive({
         idToken: auth.idToken,
-        method: "POST",
-        body: JSON.stringify({ photoAnalyses, styleRequest }),
+        photoAnalyses,
+        styleRequest: effectiveRequest,
+        onEvent: (event) => {
+          if (event.type === "step-start") setCurrentAgentStep({ agent: event.agent, action: event.action });
+          if (event.type === "step") {
+            setCurrentAgentStep(null);
+            setAgentSteps((current) => [...current, event]);
+          }
+        },
       });
+      setCurrentAgentStep(null);
       setLookResult(result);
       setLookStatus("done");
       logEvent("looks_generated", {
@@ -256,6 +343,128 @@ export default function FittingRoomPage({
     }
   }
 
+  // Brings the "Get AI Style Recommendations" section into view and
+  // closes the popup -- shared by both AddStylesModal paths below, so
+  // the user always lands somewhere that explains what just happened
+  // (a generated result, or the hint about what's still needed).
+  function revealAiRecommendations() {
+    setIsAddStylesOpen(false);
+    aiRecommendationsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // AddStylesModal's "type it" path. The search term always filters the
+  // product grid below (works whether or not the user is signed in --
+  // see filteredProducts above); the real Gemini call only happens when
+  // signed in, same gate as the voice path and "Generate Looks" itself.
+  async function handleAddStylesTextSubmit(text) {
+    setStyleSearchTerm(text);
+
+    if (!auth.isSignedIn) {
+      setIsAddStylesOpen(false);
+      return;
+    }
+
+    try {
+      const parsed = await requestTextStyleRequest({ idToken: auth.idToken, text });
+      setStyleRequest(parsed);
+      trackEvent({ category: "API Request", action: "Called Gemini API", label: "Parsed Typed Style Request" });
+      revealAiRecommendations();
+      if (photoAnalyses.length > 0) {
+        handleGenerateLooks(parsed); // already have a photo -- skip straight to results
+      }
+    } catch (err) {
+      logError("text_style_request_failed", err);
+      revealAiRecommendations(); // still surface the (now-stale) hint/section rather than failing silently
+    }
+  }
+
+  // AddStylesModal's "say it" path -- StyleRequestRecorder (reused here
+  // unmodified) already does the recording + Gemini parsing; this just
+  // adds the same reveal/auto-generate behavior the text path gets,
+  // instead of the bottom section's plain `setStyleRequest`.
+  function handleAddStylesVoiceParsed(parsed) {
+    setStyleRequest(parsed);
+    setStyleSearchTerm(parsed.rawTranscript || "");
+    revealAiRecommendations();
+    if (photoAnalyses.length > 0) {
+      handleGenerateLooks(parsed);
+    }
+  }
+
+  // ExploreStyleModal's "Explore by Style" path: the chosen archetype's
+  // own Inspiration photo becomes StyleScout's reference image, so this
+  // is a real agent call -- same backend agents/styleScout.js the rest
+  // of the app uses, just reached from a different entry point.
+  async function handlePickArchetype(archetype) {
+    setIsExploreStyleOpen(false);
+    setStyleScoutArchetype(archetype);
+    setStyleScoutStatus("loading");
+    setStyleScoutError(null);
+    exploreResultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    trackEvent({ category: "API Request", action: "Called Gemini API", label: `StyleScout: ${archetype.title}` });
+    try {
+      const result = await requestStyleScoutByArchetype({
+        idToken: auth.idToken,
+        archetypeImageUrl: archetype.img,
+        styleRequest,
+      });
+      setStyleScoutResult(result);
+      setStyleScoutStatus("done");
+      logEvent("style_scout_run", { archetype: archetype.slug, matches: result?.curation?.curated?.length });
+    } catch (err) {
+      setStyleScoutError(err.message);
+      setStyleScoutStatus("error");
+      logError("style_scout_failed", err);
+    }
+  }
+
+  // ExploreStyleModal's "Explore by Item" path -- no AI call needed,
+  // just points the existing category filter/grid at the chosen
+  // category and scrolls down to it.
+  function handlePickItem(category) {
+    setIsExploreStyleOpen(false);
+    setActiveCategory(category);
+    setStyleSearchTerm("");
+    setTimeout(() => {
+      document.querySelector(".fitting-room-shop")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 200);
+  }
+
+  // LookBuilderModal's quiz result: same "set the request, reveal the
+  // section, auto-generate if a photo is already in" shape as
+  // handleAddStylesVoiceParsed above -- the quiz is just a third way to
+  // arrive at a styleRequest, not a separate feature with its own rules.
+  function handleLookBuilderComplete(quizResult) {
+    setIsLookBuilderOpen(false);
+    setLookBuilderResult(quizResult);
+    setStyleRequest(quizResult.styleRequest);
+    setStyleSearchTerm("");
+    // Point the product grid at the kind of piece they asked for, when
+    // the catalog has a matching category (see lookBuilderTaxonomy.js).
+    setActiveCategory(quizResult.catalogCategory || "All");
+    revealAiRecommendations();
+
+    if (auth.isSignedIn) {
+      // Remember the answers on the user's Firestore profile
+      // (users/{uid}.preferences). Not awaited and allowed to fail
+      // quietly -- the quiz result is already on screen either way.
+      savePreferences({
+        idToken: auth.idToken,
+        preferences: {
+          gender: quizResult.gender,
+          style: quizResult.style,
+          season: quizResult.season,
+          category: quizResult.category,
+        },
+      }).catch((err) => logError("preferences_save_failed", err));
+    }
+
+    if (photoAnalyses.length > 0) {
+      handleGenerateLooks(quizResult.styleRequest);
+    }
+  }
+
   const canGenerateLooks = auth.isSignedIn && photoAnalyses.length > 0 && Boolean(styleRequest);
 
   return (
@@ -263,7 +472,41 @@ export default function FittingRoomPage({
       <div className="fitting-room-heading">
         <h1>Virtual Fitting Room</h1>
         <p>Find something you love. See how it fits your style.</p>
+        <div className="fitting-room-heading-actions">
+          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsExploreStyleOpen(true)}>
+            Explore Your Style
+          </button>
+          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsLookBuilderOpen(true)}>
+            LookBuilder
+          </button>
+          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsFindSimilarOpen(true)}>
+            Find Similar Styles
+          </button>
+        </div>
       </div>
+
+      <FindSimilarModal
+        isOpen={isFindSimilarOpen}
+        onClose={() => setIsFindSimilarOpen(false)}
+        likedItems={likedItems}
+        auth={auth}
+        savedIds={favoriteIds}
+        onToggleSave={onToggleExternalItem}
+      />
+
+      <ExploreStyleModal
+        isOpen={isExploreStyleOpen}
+        onClose={() => setIsExploreStyleOpen(false)}
+        onPickArchetype={handlePickArchetype}
+        onPickItem={handlePickItem}
+        isSignedIn={auth.isSignedIn}
+      />
+
+      <LookBuilderModal
+        isOpen={isLookBuilderOpen}
+        onClose={() => setIsLookBuilderOpen(false)}
+        onComplete={handleLookBuilderComplete}
+      />
 
       {/* The Stage: full width, at the top -- the uploaded photo and the
           real Virtual Try-On result both display here (TryOnPanel.jsx),
@@ -292,7 +535,21 @@ export default function FittingRoomPage({
       </div>
 
       <div className="fitting-room-shop">
-        <CategoryFilter categories={CATEGORIES} activeCategory={activeCategory} onChange={setActiveCategory} />
+        <div className="fitting-room-shop-toolbar">
+          <CategoryFilter categories={CATEGORIES} activeCategory={activeCategory} onChange={setActiveCategory} />
+          <button type="button" className="btn-fitted btn-outline btn-sm add-styles-trigger" onClick={() => setIsAddStylesOpen(true)}>
+            + Add more Styles
+          </button>
+        </div>
+
+        {styleSearchTerm && (
+          <p className="style-search-active-term">
+            Showing results for "{styleSearchTerm}" —{" "}
+            <button type="button" className="style-search-clear" onClick={() => setStyleSearchTerm("")}>
+              clear
+            </button>
+          </p>
+        )}
 
         <ProductGrid
           products={filteredProducts}
@@ -301,17 +558,61 @@ export default function FittingRoomPage({
           onSelectProduct={handleToggleProduct}
           onToggleFavorite={onToggleFavorite}
           emptyMessageTitle="No products in this category yet."
-          emptyMessageBody="Try selecting a different filter above."
+          emptyMessageBody="Try selecting a different filter above, or a different search term."
         />
       </div>
 
+      {/* Always rendered (StyleScoutResultsPanel returns null itself while
+          status is "idle") rather than conditionally mounted here, so
+          exploreResultsRef is already attached to a real DOM node the
+          moment handlePickArchetype calls scrollIntoView on it -- a
+          conditional wrapper here would mean the section (and the ref)
+          didn't exist yet on that same render. */}
+      <section className="explore-style-results" ref={exploreResultsRef}>
+        <StyleScoutResultsPanel
+          status={styleScoutStatus}
+          result={styleScoutResult}
+          error={styleScoutError}
+          archetype={styleScoutArchetype}
+          selectedProductIds={selectedProducts.map((product) => product.id)}
+          favoriteIds={favoriteIds}
+          onSelectProduct={handleToggleProduct}
+          onToggleFavorite={onToggleFavorite}
+        />
+      </section>
+
+      <AddStylesModal
+        isOpen={isAddStylesOpen}
+        onClose={() => setIsAddStylesOpen(false)}
+        onTextSubmit={handleAddStylesTextSubmit}
+        recorder={recorder}
+        idToken={auth.idToken}
+        isSignedIn={auth.isSignedIn}
+        onVoiceParsed={handleAddStylesVoiceParsed}
+      />
+
       {/* Project 2: AI style recommendations, built on top of the Project 1
           layout above rather than replacing it. */}
-      <section className="ai-recommendations">
+      <section className="ai-recommendations" ref={aiRecommendationsRef}>
         <div className="fitting-room-heading">
           <h2 className="h4">Get AI Style Recommendations</h2>
           <p>Sign in, bring in a photo, tell us what you're after — the agent pipeline does the rest.</p>
         </div>
+
+        {lookBuilderResult && (
+          <div className="lookbuilder-summary">
+            <div className="lookbuilder-summary-thumbs">
+              {lookBuilderResult.likedPhotos.map((likedPhoto) => (
+                <img key={likedPhoto.id} src={likedPhoto.src} alt="" />
+              ))}
+            </div>
+            <span>
+              <strong>Your LookBuilder style:</strong> {lookBuilderResult.style} · {lookBuilderResult.gender} ·{" "}
+              {lookBuilderResult.season}
+              {lookBuilderResult.category ? ` · ${lookBuilderResult.category}` : ""}
+            </span>
+          </div>
+        )}
 
         <div className="ai-recommendations-grid">
           <div className="ai-recommendations-controls">
@@ -325,7 +626,7 @@ export default function FittingRoomPage({
               <button
                 type="button"
                 className="btn-fitted btn-dark w-100 mt-2"
-                onClick={handleGenerateLooks}
+                onClick={() => handleGenerateLooks()}
                 disabled={!canGenerateLooks || lookStatus === "loading"}
               >
                 Generate Looks
@@ -341,6 +642,7 @@ export default function FittingRoomPage({
           </div>
 
           <div className="ai-recommendations-results">
+            <AgentTracePanel steps={agentSteps} current={currentAgentStep} live={lookStatus === "loading"} />
             <LookResultsPanel status={lookStatus} result={lookResult} error={lookError} onSaveLook={handleSaveLook} />
           </div>
         </div>

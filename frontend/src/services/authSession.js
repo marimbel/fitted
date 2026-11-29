@@ -1,9 +1,12 @@
 /**
  * authSession.js
  *
- * Persists the signed-in Google user across page loads using
- * localStorage, so signing in once (on the Login page, or inside the
- * Fitting Room) carries over to every other page on the site.
+ * Persists the signed-in user across page loads using localStorage, so
+ * signing in once (on the Login page, or inside the Fitting Room)
+ * carries over to every other page on the site. It holds whichever ID
+ * token the user signed in with -- a Google one, or a Firebase one
+ * from an email + password account (the storage key below just kept
+ * its original name).
  *
  * This matters specifically because Fitted is built as several separate
  * HTML documents (login.html, app.html, ...), each with its own React
@@ -14,8 +17,8 @@
  * Security note: this only restores what the UI SHOWS (profile name/
  * email, whether to render "Sign in" vs "Signed in as ..."). It changes
  * nothing about what the backend trusts — every API call still sends
- * the Google ID token, and middleware/verifyGoogleToken.js independently
- * re-verifies it with Google on every single request. A tampered
+ * the ID token, and middleware/verifyAuthToken.js independently
+ * re-verifies it on every single request. A tampered
  * localStorage value can only make the UI lie to itself; it can never
  * forge a request the backend will accept.
  */

@@ -1,0 +1,329 @@
+{
+  "_about": "Inspiration groups and the item types each page is split into. Read by scripts/fetch_inspiration_images.py (what to search for, where to save it) and scripts/build_inspiration_photos.py (section order on each page). 'folder' is the folder under inspiration/; groups with \"fetch\": false (the seasons, which hold hand-picked photos) are never searched. Searches use query_template with the group's 'query' as {style}; men_item_words swaps an item word for men's searches; women_only item types get no men's search.",
+  "groups": [
+    {
+      "folder": "Fall",
+      "title": "Fall",
+      "categories": [
+        "Tops",
+        "Sweaters",
+        "Outerwear",
+        "Dresses",
+        "Bottoms",
+        "Footwear",
+        "Accessories"
+      ],
+      "fetch": false
+    },
+    {
+      "folder": "spring",
+      "title": "Spring",
+      "categories": [
+        "Tops",
+        "Sweaters",
+        "Outerwear",
+        "Dresses",
+        "Bottoms",
+        "Footwear",
+        "Accessories"
+      ],
+      "fetch": false
+    },
+    {
+      "folder": "summer",
+      "title": "Summer",
+      "categories": [
+        "Tops",
+        "Sweaters",
+        "Outerwear",
+        "Dresses",
+        "Bottoms",
+        "Footwear",
+        "Accessories"
+      ],
+      "fetch": false
+    },
+    {
+      "folder": "winter",
+      "title": "Winter",
+      "categories": [
+        "Tops",
+        "Sweaters",
+        "Outerwear",
+        "Dresses",
+        "Bottoms",
+        "Footwear",
+        "Accessories"
+      ],
+      "fetch": false
+    },
+    {
+      "folder": "Quiet Luxury",
+      "title": "Quiet Luxury",
+      "query": "Quiet Luxury",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Coastal Minimalism",
+      "title": "Coastal",
+      "query": "Coastal Minimalism",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Romantic",
+      "title": "Romantic",
+      "query": "Romantic",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Tailored",
+      "title": "Tailored",
+      "query": "Tailored",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Streetwear",
+      "title": "Streetwear",
+      "query": "Streetwear",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Bohemian",
+      "title": "Bohemian",
+      "query": "Bohemian",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Avant-Garde",
+      "title": "Avant-Garde",
+      "query": "Avant Garde",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    },
+    {
+      "folder": "Edgy",
+      "title": "Edgy",
+      "query": "Edgy",
+      "categories": [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Shoes",
+        "Purses",
+        "Jewelry",
+        "Accessories"
+      ],
+      "fetch": true
+    }
+  ],
+  "women_only": [
+    "Dresses"
+  ],
+  "price_ranges": {
+    "_about": "Estimated price range (USD) per item-type keyword; first keyword found in the category name wins. Shown as 'Est. price' in the item pop-up.",
+    "suit": [
+      280,
+      650
+    ],
+    "snow": [
+      160,
+      450
+    ],
+    "coat": [
+      160,
+      480
+    ],
+    "outerwear": [
+      130,
+      420
+    ],
+    "jacket": [
+      110,
+      380
+    ],
+    "blazer": [
+      140,
+      420
+    ],
+    "vest": [
+      60,
+      160
+    ],
+    "dress": [
+      70,
+      260
+    ],
+    "skirt": [
+      50,
+      150
+    ],
+    "knit": [
+      70,
+      220
+    ],
+    "sweater": [
+      60,
+      190
+    ],
+    "hoodie": [
+      60,
+      150
+    ],
+    "blouse": [
+      45,
+      140
+    ],
+    "shirt": [
+      45,
+      140
+    ],
+    "tee": [
+      25,
+      70
+    ],
+    "top": [
+      30,
+      95
+    ],
+    "trouser": [
+      70,
+      190
+    ],
+    "pant": [
+      55,
+      160
+    ],
+    "bottom": [
+      55,
+      160
+    ],
+    "short": [
+      35,
+      90
+    ],
+    "swim": [
+      40,
+      130
+    ],
+    "sneaker": [
+      80,
+      220
+    ],
+    "boot": [
+      110,
+      320
+    ],
+    "sandal": [
+      45,
+      160
+    ],
+    "shoe": [
+      70,
+      260
+    ],
+    "footwear": [
+      70,
+      260
+    ],
+    "bag": [
+      90,
+      480
+    ],
+    "jewel": [
+      25,
+      160
+    ],
+    "hat": [
+      25,
+      80
+    ],
+    "tie": [
+      30,
+      120
+    ],
+    "accessor": [
+      25,
+      140
+    ],
+    "outfit": [
+      180,
+      520
+    ],
+    "purse": [
+      70,
+      420
+    ]
+  },
+  "price_multipliers": {
+    "Quiet Luxury": 1.8,
+    "Avant-Garde": 1.7,
+    "Tailored": 1.3,
+    "Streetwear": 0.9
+  },
+  "query_template": "{style} style {item} for {gender}",
+  "men_item_words": {
+    "Purses": "bags"
+  }
+}

@@ -9,10 +9,24 @@
  *   Errors are { error } with a plain-language message:
  *   400 bad/missing/short audio, 413 too large, 415 unsupported format,
  *   422 no speech heard, 429 Gemini busy, 502 Gemini failed/unreadable.
+ *
+ * POST /api/audio/parse-text
+ *   Body: { text } — the typed sibling of the above (see the Fitting
+ *   Room's "Add more Styles" popup, AddStylesModal.jsx), for when the
+ *   user types their request instead of recording it. Runs through
+ *   geminiService.parseTextRequest and returns the exact same
+ *   structured styleRequest shape, so the rest of the app never needs
+ *   to know which input method produced it.
+ *
+ * Reminder from the spec: a fixed set of pre-recorded audio files does
+ * NOT satisfy the "audio content" requirement — /parse must be recorded
+ * live by the user (which is what useVoiceRecorder does). /parse-text
+ * is an additional, text-only convenience alongside that, not a
+ * replacement for it.
  */
 import { Router } from "express";
-import { verifyGoogleToken } from "../middleware/verifyGoogleToken.js";
-import { parseVoiceRequest } from "../services/geminiService.js";
+import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
+import { parseVoiceRequest, parseTextRequest } from "../services/geminiService.js";
 
 const router = Router();
 
@@ -39,7 +53,7 @@ const cleanList = (list) => (Array.isArray(list) ? list.filter((item) => typeof 
 router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
   req.user = { uid: "local-dev" };
   next();
-} : verifyGoogleToken, async (req, res) => {
+} : verifyAuthToken, async (req, res) => {
   const { audioBase64, mimeType } = req.body || {};
   const type = String(mimeType || "").split(";")[0].trim().toLowerCase(); // drop ";codecs=..."
   const problem = checkUpload(audioBase64, type);
@@ -66,6 +80,18 @@ router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
     return res.status(422).json({ error: "We couldn't hear any speech in that recording. Please record again, closer to your microphone." });
   }
   res.json({ styleRequest: { ...result, budget: result.budget > 0 ? result.budget : 0, mustHaves: cleanList(result.mustHaves), avoid: cleanList(result.avoid) } });
+});
+
+router.post("/parse-text", verifyAuthToken, async (req, res) => {
+  try {
+    const { text } = req.body;
+    if (!text || !text.trim()) return res.status(400).json({ error: "text is required" });
+
+    const styleRequest = await parseTextRequest(req.user.uid, text.trim());
+    res.json({ styleRequest });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
 });
 
 export default router;

@@ -12,12 +12,12 @@
  * feature, same as look generation.
  */
 import { Router } from "express";
-import { verifyGoogleToken } from "../middleware/verifyGoogleToken.js";
+import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
 import { runStyleScout } from "../agents/styleScout.js";
 
 const router = Router();
 
-router.post("/", verifyGoogleToken, async (req, res) => {
+router.post("/", verifyAuthToken, async (req, res) => {
   try {
     const { imageBase64, styleDna, styleRequest } = req.body;
     if (!imageBase64) {

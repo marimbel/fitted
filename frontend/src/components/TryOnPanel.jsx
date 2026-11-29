@@ -196,7 +196,17 @@ export default function TryOnPanel({
           event.preventDefault();
           setIsDragOver(false);
           const productId = event.dataTransfer.getData("text/plain");
-          if (productId) onProductDrop?.(productId);
+          if (productId) {
+            onProductDrop?.(productId);
+            // The product grid can be much longer than one screen (see
+            // ShopPage/FittingRoomPage's category grid), so a card
+            // dropped from far down the page would otherwise leave the
+            // Stage -- which just updated with the new queue item --
+            // scrolled out of view. scrollIntoView with block: "start"
+            // brings it back without jumping all the way to the very
+            // top of the page.
+            stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
         }}
       >
         {view.kind === "loading" && (

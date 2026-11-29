@@ -10,7 +10,7 @@
  * are easy to tell apart (see the report's "frontend implementation" /
  * "backend implementation" sections).
  *
- * Deliberately NOT behind verifyGoogleToken: logging should work even
+ * Deliberately NOT behind verifyAuthToken: logging should work even
  * for a signed-out visitor browsing Home/About/Contact, and a failed
  * auth check here would itself be something worth being able to log.
  */

@@ -135,3 +135,35 @@ export async function parseVoiceRequest(uid, audioBase64, mimeType = "audio/webm
 
   return { id: docRef.id, ...styleRequest };
 }
+
+/**
+ * The typed-text sibling of parseVoiceRequest, above -- same schema,
+ * same Firestore collection, same shape out, just no audio involved.
+ * This is what the Fitting Room's "Add more Styles" popup calls when
+ * the user types their request instead of recording it (see
+ * AddStylesModal.jsx): typing and speaking both end up as the exact
+ * same structured styleRequest object, so the rest of the app (the
+ * Orchestrator's StyleAnalyst -> LookBuilder <-> LookCritic loop in
+ * agents/orchestrator.js) never needs to know which one the user used.
+ */
+export async function parseTextRequest(uid, text) {
+  const prompt =
+    `Someone typed this description of what they want to wear: "${text}". ` +
+    "Extract: the occasion, a budget in USD (0 if not mentioned), a list " +
+    "of things they specifically want (mustHaves), a list of things to " +
+    "avoid, how formal the outfit should be on a 1-5 scale, and the " +
+    "weather/season they mentioned (empty string if not mentioned). Set " +
+    "rawTranscript to the text exactly as given.";
+
+  const styleRequest = await generateStructured([{ text: prompt }], styleRequestSchema, {
+    label: "TextRequestParsing",
+    uid,
+  });
+
+  const docRef = await db.collection(`users/${uid}/styleRequests`).add({
+    ...styleRequest,
+    parsedAt: new Date().toISOString(),
+  });
+
+  return { id: docRef.id, ...styleRequest };
+}

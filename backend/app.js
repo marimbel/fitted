@@ -6,7 +6,9 @@
  * in-process here rather than as a separate Cloud Run service.
  *
  * Route responsibilities (see routes/ for each):
- *   /api/auth    - verify Google ID tokens from the frontend
+ *   /api/auth    - who is signed in (Google or email/password ID
+ *                  tokens), email/password register + login, and the
+ *                  user's saved preferences
  *   /api/photos  - Google Photos Picker + Gemini photo analysis
  *   /api/audio   - audio upload + Gemini voice-request parsing
  *   /api/looks   - run the agent pipeline, save/read recommended looks
@@ -40,6 +42,8 @@ import logsRoutes from "./routes/logs.js";
 import styleSearchRoutes from "./routes/styleSearch.js";
 import shopRoutes from "./routes/shop.js";
 import tryOnRoutes from "./routes/tryOn.js";
+import similarStylesRoutes from "./routes/similarStyles.js";
+import { apiLimiter } from "./middleware/rateLimiters.js";
 
 // ESM doesn't have __dirname built in the way CommonJS does -- this is
 // the standard way to reconstruct it, needed below to point express at
@@ -51,12 +55,23 @@ const app = express();
 // Cloud Run sets PORT for you at deploy time; 8080 is just the local default.
 const PORT = process.env.PORT || 8080;
 
+// Cloud Run puts exactly one Google proxy in front of this app, which
+// passes the real visitor's address along in the X-Forwarded-For
+// header. Trusting that one hop makes req.ip the visitor's IP rather
+// than the proxy's -- which the rate limiters below depend on (without
+// it, every visitor would look like the same client).
+app.set("trust proxy", 1);
+
 app.use(cors());
 app.use(express.json({ limit: "15mb" })); // photos/audio can be sizable as base64
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+// Rate limit everything under /api (see middleware/rateLimiters.js).
+// Registered before the routes so a blocked request never reaches them.
+app.use("/api", apiLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/photos", photosRoutes);
@@ -66,6 +81,7 @@ app.use("/api/logs", logsRoutes);
 app.use("/api/style-search", styleSearchRoutes);
 app.use("/api/shop", shopRoutes);
 app.use("/api/try-on", tryOnRoutes);
+app.use("/api/similar-styles", similarStylesRoutes);
 
 // An over-limit upload (e.g. a huge recording) would otherwise get Express's
 // HTML error page, which the frontend can't show as a message.

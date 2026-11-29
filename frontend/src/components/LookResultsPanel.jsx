@@ -70,6 +70,7 @@ export default function LookResultsPanel({ status, result, error, onSaveLook }) 
               </ul>
               <p className="look-card-total">Total: ${total}</p>
               <p className="look-card-reasoning">{look.reasoning}</p>
+              {look.stylistNote && <p className="look-card-note">{look.stylistNote}</p>}
               <button type="button" className="btn-fitted btn-outline btn-sm" onClick={() => onSaveLook(look)}>
                 Save to My Looks
               </button>

@@ -24,8 +24,11 @@ import { apiFetch } from "../services/apiClient.js";
  *      FittingRoomPage uses (lifted to App.jsx), so this page reads
  *      back looks saved under that same sign-in.
  */
-export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedProduct, onSelectProduct, auth, shopProducts }) {
-  const allProducts = [...PRODUCTS, ...shopProducts];
+export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedProduct, onSelectProduct, auth, shopProducts, inspirationItems = [] }) {
+  // A saved item can come from three places: the Fitting Room's local
+  // catalog, the Shop (Mock Shop API), or the Inspiration page (stored in
+  // localStorage, see services/closetStorage.js).
+  const allProducts = [...PRODUCTS, ...shopProducts, ...inspirationItems];
   const favoriteProducts = allProducts.filter((product) => favoriteIds.includes(product.id));
 
   const [savedLooks, setSavedLooks] = useState([]);
