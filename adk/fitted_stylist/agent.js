@@ -50,6 +50,16 @@ import { checkLookRules } from "../../backend/agents/lookRules.js";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_ROUNDS = 3;
 
+// Gemini sometimes answers 503 "high demand" or 429 "rate limit" for a
+// few seconds. Retry those automatically with growing waits (2s, 4s,
+// 8s ... up to 20s, about a minute in total) instead of failing the
+// agent. Passed to every LlmAgent below.
+const GENERATE_CONFIG = {
+  httpOptions: {
+    retryOptions: { attempts: 6, initialDelay: 2, maxDelay: 20, httpStatusCodes: [408, 429, 500, 502, 503, 504] },
+  },
+};
+
 // Small helper: read a value from session state inside an instruction.
 const stateJson = (ctx, key, fallback = "none yet") => {
   const value = ctx.state.get(key);
@@ -76,6 +86,7 @@ const styleDnaSchema = z.object({
 const styleAnalyst = new LlmAgent({
   name: "StyleAnalyst",
   model: MODEL,
+  generateContentConfig: GENERATE_CONFIG,
   description: "Builds a Style DNA profile and a structured style request from photos, voice and text.",
   instruction:
     "You are StyleAnalyst for Fitted, an AI fashion stylist. Look at every photo the user attached " +
@@ -131,6 +142,7 @@ const splitBudget = new FunctionTool({
 const planner = new LlmAgent({
   name: "Planner",
   model: MODEL,
+  generateContentConfig: GENERATE_CONFIG,
   description: "Plans the search: calls catalog and budget tools, then writes a shortlist.",
   instruction: (ctx) =>
     "You are Planner. Style DNA and request:\n" +
@@ -159,6 +171,7 @@ const catalogText = PRODUCTS.map((p) => `${p.id} ${p.name} (${p.category}) $${p.
 const lookBuilder = new LlmAgent({
   name: "LookBuilder",
   model: MODEL,
+  generateContentConfig: GENERATE_CONFIG,
   description: "Drafts three outfits from the catalog, fixing any issues from the last critique.",
   instruction: (ctx) =>
     "You are LookBuilder. Build exactly 3 different outfits using ONLY these catalog ids:\n" +
@@ -189,6 +202,7 @@ function makeCritic(name, focus, outputKey) {
   return new LlmAgent({
     name,
     model: MODEL,
+    generateContentConfig: GENERATE_CONFIG,
     description: `Reviews the looks for ${focus}.`,
     instruction: (ctx) =>
       `You are ${name}. Judge ONLY ${focus}. Return "pass" or "revise" with concrete fixes ` +
@@ -310,6 +324,7 @@ const buildCritiqueLoop = new LoopAgent({
 const presenter = new LlmAgent({
   name: "Presenter",
   model: MODEL,
+  generateContentConfig: GENERATE_CONFIG,
   description: "Writes the final answer: each look with its pieces, total price and a stylist note.",
   instruction: (ctx) =>
     "You are Presenter, Fitted's stylist. Present the final looks to the user. For each look give the " +
