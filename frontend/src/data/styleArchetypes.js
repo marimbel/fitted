@@ -21,7 +21,7 @@ export const STYLE_ARCHETYPES = [
   {
     slug: "quiet-luxury",
     title: "Quiet Luxury",
-    desc: "Minimal silhouettes and expensive-looking basics — nothing here is shouting for attention.",
+    desc: "Minimal, classic looks and expensive-looking basics: clean lines, quiet colors, timeless pieces.",
     img: "/images/inspiration/quiet-luxury.jpg",
   },
   {
@@ -31,21 +31,9 @@ export const STYLE_ARCHETYPES = [
     img: "/images/inspiration/coastal-minimalism.webp",
   },
   {
-    slug: "modern-tailoring",
-    title: "Modern Tailoring",
-    desc: "Sharp shoulders and structured waists, softened with unexpected fabrics.",
-    img: "/images/inspiration/modern-tailoring.jpg",
-  },
-  {
-    slug: "minimalist",
-    title: "Minimalist",
-    desc: "Clean lines, quiet colors, nothing extra.",
-    img: "/images/inspiration/minimalist.jpg",
-  },
-  {
     slug: "tailored",
     title: "Tailored",
-    desc: "Sharp structure and considered details.",
+    desc: "Sharp, structured pieces, from classic suiting to modern tailoring softened with unexpected fabrics.",
     img: "/images/inspiration/tailored.webp",
   },
   {
@@ -71,12 +59,6 @@ export const STYLE_ARCHETYPES = [
     title: "Avant-Garde",
     desc: "Sculptural shapes that challenge the everyday silhouette.",
     img: "/images/inspiration/avant-garde.webp",
-  },
-  {
-    slug: "classic",
-    title: "Classic",
-    desc: "Timeless pieces that don't chase a trend.",
-    img: "/images/inspiration/classic.jpg",
   },
   {
     slug: "edgy",

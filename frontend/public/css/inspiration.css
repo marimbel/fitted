@@ -165,10 +165,17 @@
 }
 
 /* ---- Shop by Style ---- */
+/* Flex instead of grid so an uneven last row (7 styles = 4 + 3) is
+   centered rather than left-aligned with a gap. */
 .style-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr); /* 9 styles = 3 even rows */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-sm);
+}
+
+.style-grid .style-card {
+  flex: 0 0 calc((100% - 3 * var(--space-sm)) / 4);
 }
 
 .style-card .photo-tile {
@@ -181,8 +188,8 @@
 }
 
 @media (max-width: 860px) {
-  .style-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .style-grid .style-card {
+    flex-basis: calc((100% - var(--space-sm)) / 2);
   }
 }
 

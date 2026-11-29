@@ -35,6 +35,7 @@ Prices are ESTIMATES (the photos aren't real products): a range per item
 type from the config, scaled per group, picked deterministically from the
 photo's content so the same photo always shows the same price.
 
+Re-runs are quick: photos already resized (and unchanged) are skipped.
 Re-run after adding photos, from the repo root:
 
     python3 scripts/build_inspiration_photos.py
@@ -116,11 +117,6 @@ class Publisher:
             digest = hashlib.md5(f.read()).hexdigest()
         if digest in page["hashes"]:
             return
-        try:
-            image = Image.open(path)
-            image.load()
-        except Exception:
-            return
         page["hashes"].add(digest)
 
         base = slug(os.path.splitext(os.path.basename(path))[0])[:40]
@@ -132,9 +128,18 @@ class Publisher:
             file_name = f"{slug(category)}-{gender.lower()}-{base}-{digest[:6]}.jpg"
             out_path = os.path.join(out_dir, file_name)
 
-        image = ImageOps.exif_transpose(image).convert("RGB")
-        image.thumbnail(MAX_SIZE)
-        image.save(out_path, "JPEG", quality=80, optimize=True)
+        # Already resized on an earlier run and the source hasn't changed
+        # since? Skip the slow decode/resize -- re-runs only do new photos.
+        up_to_date = os.path.exists(out_path) and os.path.getmtime(out_path) >= os.path.getmtime(path)
+        if not up_to_date:
+            try:
+                image = Image.open(path)
+                image.load()
+            except Exception:
+                return
+            image = ImageOps.exif_transpose(image).convert("RGB")
+            image.thumbnail(MAX_SIZE)
+            image.save(out_path, "JPEG", quality=80, optimize=True)
         self.written.add(out_path)
 
         photo = {

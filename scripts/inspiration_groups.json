@@ -73,39 +73,9 @@
       "fetch": true
     },
     {
-      "folder": "Modern Tailoring",
-      "title": "Modern Tailoring",
-      "query": "Modern Tailoring",
-      "categories": [
-        "Tops",
-        "Bottoms",
-        "Dresses",
-        "Shoes",
-        "Purses",
-        "Jewelry",
-        "Accessories"
-      ],
-      "fetch": true
-    },
-    {
       "folder": "Coastal Minimalism",
       "title": "Coastal Minimalism",
       "query": "Coastal Minimalism",
-      "categories": [
-        "Tops",
-        "Bottoms",
-        "Dresses",
-        "Shoes",
-        "Purses",
-        "Jewelry",
-        "Accessories"
-      ],
-      "fetch": true
-    },
-    {
-      "folder": "Minimalist",
-      "title": "Minimalist",
-      "query": "Minimalist",
       "categories": [
         "Tops",
         "Bottoms",
@@ -181,21 +151,6 @@
       "folder": "Avant-Garde",
       "title": "Avant-Garde",
       "query": "Avant Garde",
-      "categories": [
-        "Tops",
-        "Bottoms",
-        "Dresses",
-        "Shoes",
-        "Purses",
-        "Jewelry",
-        "Accessories"
-      ],
-      "fetch": true
-    },
-    {
-      "folder": "Classic",
-      "title": "Classic",
-      "query": "Classic",
       "categories": [
         "Tops",
         "Bottoms",
@@ -363,7 +318,6 @@
   },
   "price_multipliers": {
     "Quiet Luxury": 1.8,
-    "Modern Tailoring": 1.4,
     "Avant-Garde": 1.7,
     "Tailored": 1.3,
     "Streetwear": 0.9
