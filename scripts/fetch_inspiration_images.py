@@ -59,6 +59,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
 
@@ -115,14 +116,19 @@ def http_get(url, headers=None, timeout=20):
         return response.read(MAX_BYTES + 1), response.headers.get("Content-Type", "")
 
 
-def get_json(url, headers=None):
-    try:
-        body, _ = http_get(url, headers)
-    except urllib.error.HTTPError as err:
-        if err.code == 429:
-            raise RateLimited(url) from err
-        raise
-    return json.loads(body.decode("utf-8"))
+def get_json(url, headers=None, attempts=2):
+    for attempt in range(attempts):
+        try:
+            body, _ = http_get(url, headers, timeout=45)
+            return json.loads(body.decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            if err.code == 429:
+                raise RateLimited(url) from err
+            raise
+        except (TimeoutError, urllib.error.URLError, ConnectionError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(3)  # brief pause, then try the same search once more
 
 
 # --------------------------------------------------------------------------
@@ -275,7 +281,7 @@ def download_image(candidate):
     if isinstance(width, int) and width and width < MIN_WIDTH:
         return None
     try:
-        body, content_type = http_get(candidate["image_url"], {"User-Agent": DOWNLOAD_USER_AGENT}, timeout=25)
+        body, content_type = http_get(candidate["image_url"], {"User-Agent": DOWNLOAD_USER_AGENT}, timeout=10)
     except Exception:
         return None
     if len(body) > MAX_BYTES or (content_type and not content_type.startswith("image/")):
@@ -294,6 +300,18 @@ def download_image(candidate):
 # --------------------------------------------------------------------------
 # Main loop
 # --------------------------------------------------------------------------
+
+_last_search = [0.0]
+
+
+def wait_for_next_search(min_gap):
+    """Keep searches at least `min_gap` seconds apart, counting the time
+    already spent downloading -- so fast folders don't wait twice."""
+    remaining = min_gap - (time.monotonic() - _last_search[0])
+    if remaining > 0:
+        time.sleep(remaining)
+    _last_search[0] = time.monotonic()
+
 
 def build_jobs(config, only_groups):
     """One job per group / item type / gender, e.g.
@@ -403,13 +421,16 @@ def main():
             if not candidates:
                 break
 
-            for candidate in candidates:
+            # Download candidates 16 at a time (most of the run time is
+            # waiting on other sites), then keep the first good ones in
+            # search-result order until the folder is full.
+            fresh = [c for c in candidates if c["image_url"] not in seen_urls]
+            seen_urls.update(c["image_url"] for c in fresh)
+            with ThreadPoolExecutor(max_workers=16) as pool:
+                results = list(pool.map(download_image, fresh[: need * 3]))
+            for candidate, result in zip(fresh, results):
                 if saved >= need:
                     break
-                if candidate["image_url"] in seen_urls:
-                    continue
-                seen_urls.add(candidate["image_url"])
-                result = download_image(candidate)
                 if not result:
                     continue
                 body, ext = result
@@ -424,7 +445,7 @@ def main():
                 saved += 1
             if saved >= need:
                 break
-            time.sleep(args.delay)
+            wait_for_next_search(args.delay)
 
         save_sources(folder, sources)
         totals["saved"] += saved
@@ -432,7 +453,7 @@ def main():
         if stopped:
             print(f"\nThe {provider} API is rate-limiting us. Saved so far is kept -- re-run later to continue.")
             break
-        time.sleep(args.delay)
+        wait_for_next_search(args.delay)
 
     print(
         f"\nDone: {totals['saved']} photos saved from {totals['searched']} searches; "
