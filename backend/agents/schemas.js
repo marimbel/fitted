@@ -93,7 +93,7 @@ export const critiqueSchema = {
           lookIndex: { type: SchemaType.NUMBER },
           rule: {
             type: SchemaType.STRING,
-            enum: ["budget", "formality", "weather", "avoid", "category", "styleFit", "duplicate", "unknownProduct"],
+            enum: ["budget", "formality", "weather", "avoid", "category", "styleFit", "duplicate", "unknownProduct", "color", "occasion"],
           },
           problem: { type: SchemaType.STRING },
           fix: { type: SchemaType.STRING },
@@ -181,4 +181,49 @@ export const similarRankingSchema = {
     summary: { type: SchemaType.STRING },
   },
   required: ["matches", "summary"],
+};
+
+/**
+ * Planner: the strategy for this request plus the tools to call (name +
+ * JSON-string args, the same shape as function calling). Executed by
+ * agents/tools.js.
+ */
+export const planSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    goal: { type: SchemaType.STRING },
+    strategy: { type: SchemaType.STRING, description: "2-3 sentences LookBuilder should follow" },
+    toolCalls: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          tool: { type: SchemaType.STRING, enum: ["searchCatalog", "splitBudget", "recallMemory"] },
+          args: { type: SchemaType.STRING, description: "JSON object of arguments" },
+          why: { type: SchemaType.STRING },
+        },
+        required: ["tool", "args", "why"],
+      },
+    },
+  },
+  required: ["goal", "strategy", "toolCalls"],
+};
+
+/** Presenter: a short stylist's note for each final look. */
+export const presenterSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    notes: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          lookIndex: { type: SchemaType.INTEGER },
+          note: { type: SchemaType.STRING },
+        },
+        required: ["lookIndex", "note"],
+      },
+    },
+  },
+  required: ["notes"],
 };

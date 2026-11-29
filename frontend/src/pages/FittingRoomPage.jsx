@@ -11,6 +11,8 @@ import AddStylesModal from "../components/AddStylesModal.jsx";
 import ExploreStyleModal from "../components/ExploreStyleModal.jsx";
 import LookBuilderModal from "../components/LookBuilderModal.jsx";
 import FindSimilarModal from "../components/FindSimilarModal.jsx";
+import AgentTracePanel from "../components/AgentTracePanel.jsx";
+import { generateLooksLive } from "../services/agentStream.js";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
@@ -116,6 +118,9 @@ export default function FittingRoomPage({
 
   const [styleRequest, setStyleRequest] = useState(null);
   const [lookStatus, setLookStatus] = useState("idle"); // idle | loading | done | error
+  // Live agent trace: finished steps + the one running now (AgentTracePanel).
+  const [agentSteps, setAgentSteps] = useState([]);
+  const [currentAgentStep, setCurrentAgentStep] = useState(null);
   const [lookResult, setLookResult] = useState(null);
   const [lookError, setLookError] = useState(null);
 
@@ -291,11 +296,22 @@ export default function FittingRoomPage({
     try {
       setLookStatus("loading");
       setLookError(null);
-      const result = await apiFetch("/api/looks/generate", {
+      setAgentSteps([]);
+      setCurrentAgentStep(null);
+      // Streams each agent step as it happens (see services/agentStream.js).
+      const result = await generateLooksLive({
         idToken: auth.idToken,
-        method: "POST",
-        body: JSON.stringify({ photoAnalyses, styleRequest: effectiveRequest }),
+        photoAnalyses,
+        styleRequest: effectiveRequest,
+        onEvent: (event) => {
+          if (event.type === "step-start") setCurrentAgentStep({ agent: event.agent, action: event.action });
+          if (event.type === "step") {
+            setCurrentAgentStep(null);
+            setAgentSteps((current) => [...current, event]);
+          }
+        },
       });
+      setCurrentAgentStep(null);
       setLookResult(result);
       setLookStatus("done");
       logEvent("looks_generated", {
@@ -626,6 +642,7 @@ export default function FittingRoomPage({
           </div>
 
           <div className="ai-recommendations-results">
+            <AgentTracePanel steps={agentSteps} current={currentAgentStep} live={lookStatus === "loading"} />
             <LookResultsPanel status={lookStatus} result={lookResult} error={lookError} onSaveLook={handleSaveLook} />
           </div>
         </div>

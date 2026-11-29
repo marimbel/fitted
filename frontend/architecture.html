@@ -84,48 +84,72 @@
       <div class="row justify-content-center text-center">
         <div class="col-lg-7 reveal">
           <span class="eyebrow">Meet the Team</span>
-          <h2>Five specialists, one point of view</h2>
+          <h2>A team of specialists, one point of view</h2>
         </div>
       </div>
       <div class="row g-4 agent-grid">
-        <div class="col-md-4 col-lg reveal">
+        <div class="col-md-6 col-lg-3 reveal">
           <div class="card-fitted agent-card h-100">
             <span class="step-number">01</span>
-            <h3 class="h5">Orchestrator</h3>
-            <p>The creative director — decides which agent speaks next, and when a look is ready.</p>
+            <h3 class="h5">Planner</h3>
+            <p>The strategist: decides how to approach your request and which tools to call — catalog search, budget split, memory — before anything is drafted.</p>
             <span class="pill pill-live">Implemented</span>
           </div>
         </div>
-        <div class="col-md-4 col-lg reveal">
+        <div class="col-md-6 col-lg-3 reveal">
           <div class="card-fitted agent-card h-100">
             <span class="step-number">02</span>
             <h3 class="h5">StyleAnalyst</h3>
-            <p>Reads your photos like a stylist reads a closet — distilling your color, silhouette, and mood into a Style DNA.</p>
+            <p>Reads your photos like a stylist reads a closet, building a Style DNA that it refines every time you come back.</p>
             <span class="pill pill-live">Implemented</span>
           </div>
         </div>
-        <div class="col-md-4 col-lg reveal">
+        <div class="col-md-6 col-lg-3 reveal">
           <div class="card-fitted agent-card h-100">
             <span class="step-number">03</span>
             <h3 class="h5">LookBuilder</h3>
-            <p>Assembles complete, wearable looks from the catalog — built around your Style DNA, not a generic model.</p>
+            <p>Assembles complete, wearable looks from the Planner's shortlist, applying lessons from your past looks.</p>
             <span class="pill pill-live">Implemented</span>
           </div>
         </div>
-        <div class="col-md-4 col-lg reveal">
+        <div class="col-md-6 col-lg-3 reveal">
           <div class="card-fitted agent-card h-100">
             <span class="step-number">04</span>
-            <h3 class="h5">LookCritic</h3>
-            <p>Your most discerning eye, automated — vets every look for fit, budget, and taste before it's shown to you.</p>
+            <h3 class="h5">Critic panel</h3>
+            <p>Three critics — Color, Occasion &amp; Weather, Style Fit — review every look at the same time, each from its own angle.</p>
             <span class="pill pill-live">Implemented</span>
           </div>
         </div>
-        <div class="col-md-4 col-lg reveal">
+        <div class="col-md-6 col-lg-3 reveal">
           <div class="card-fitted agent-card h-100">
             <span class="step-number">05</span>
+            <h3 class="h5">Judge</h3>
+            <p>Merges the critics' verdicts and enforces the hard rules in code. A look only passes when everything agrees.</p>
+            <span class="pill pill-live">Implemented</span>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3 reveal">
+          <div class="card-fitted agent-card h-100">
+            <span class="step-number">06</span>
             <h3 class="h5">Presenter</h3>
-            <p>Coming soon: a stylist's note and a preview of the finished look, in your own fitting room.</p>
-            <span class="pill pill-planned">Planned</span>
+            <p>Writes a stylist's note for each finished look: why it suits you and how to wear it.</p>
+            <span class="pill pill-live">Implemented</span>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3 reveal">
+          <div class="card-fitted agent-card h-100">
+            <span class="step-number">07</span>
+            <h3 class="h5">Memory</h3>
+            <p>Remembers your Style DNA and what critics flagged before, so every visit starts smarter than the last.</p>
+            <span class="pill pill-live">Implemented</span>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3 reveal">
+          <div class="card-fitted agent-card h-100">
+            <span class="step-number">08</span>
+            <h3 class="h5">Find Similar Styles</h3>
+            <p>Studies the pieces you hearted, searches online stores and keeps only the closest real products — with its reasoning.</p>
+            <span class="pill pill-live">Implemented</span>
           </div>
         </div>
       </div>
@@ -144,61 +168,75 @@
       <figure class="flow-figure reveal">
         <div class="flow-scroll">
         <div class="flow-wrap">
-          <svg viewBox="0 0 1100 260" role="img" aria-label="Frontend sends a request to the Orchestrator, which calls StyleAnalyst once, then loops LookBuilder and LookCritic up to three times before handing off to the planned Presenter agent and saving to Firestore.">
+          <svg viewBox="0 0 1100 260" role="img" aria-label="The app's request goes to Memory, then StyleAnalyst, then a Planner that calls tools. A loop of up to three rounds follows: LookBuilder drafts looks, code checks hard rules, three specialist critics review in parallel, and a Judge merges them, sending looks back for revision or on to Presenter. Results and lessons are saved to Firestore.">
             <defs>
               <marker id="arrowA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
               </marker>
             </defs>
             <g stroke="currentColor" stroke-width="1.4" fill="none">
-              <line x1="60" y1="60" x2="150" y2="60" marker-end="url(#arrowA)" />
-              <line x1="250" y1="60" x2="340" y2="60" marker-end="url(#arrowA)" />
-              <line x1="440" y1="60" x2="500" y2="60" marker-end="url(#arrowA)" />
-              <line x1="500" y1="60" x2="500" y2="110" />
-              <path d="M 560 150 A 40 40 0 1 1 560 190" stroke="#dbb8bd" marker-end="url(#arrowA)" />
-              <line x1="800" y1="150" x2="880" y2="150" marker-end="url(#arrowA)" stroke-dasharray="4 3" />
-              <line x1="980" y1="150" x2="1000" y2="90" marker-end="url(#arrowA)" />
+              <line x1="60" y1="65" x2="88" y2="65" marker-end="url(#arrowA)" />
+              <line x1="180" y1="65" x2="208" y2="65" marker-end="url(#arrowA)" />
+              <line x1="320" y1="65" x2="348" y2="65" marker-end="url(#arrowA)" />
+              <line x1="400" y1="90" x2="400" y2="148" stroke-dasharray="4 3" marker-end="url(#arrowA)" marker-start="url(#arrowA)" />
+              <line x1="450" y1="65" x2="508" y2="65" marker-end="url(#arrowA)" />
+              <line x1="620" y1="65" x2="748" y2="65" marker-end="url(#arrowA)" />
+              <line x1="810" y1="90" x2="810" y2="158" marker-end="url(#arrowA)" />
+              <line x1="750" y1="185" x2="622" y2="185" marker-end="url(#arrowA)" />
+              <path d="M 565 160 L 565 92" stroke="#dbb8bd" marker-end="url(#arrowA)" />
+              <path d="M 890 140 L 902 140 L 902 65 L 918 65" stroke-dasharray="4 3" marker-end="url(#arrowA)" />
+              <line x1="970" y1="90" x2="970" y2="158" marker-end="url(#arrowA)" />
             </g>
 
             <g text-anchor="middle" font-size="12">
-              <rect class="flow-box" x="0" y="35" width="60" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="App" data-desc="Your photo and style request come in here — this single call is what kicks off the whole loop." />
-              <text class="serif" x="30" y="64" font-size="13">App</text>
-
-              <rect class="flow-box" x="150" y="35" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Orchestrator" data-desc="The creative director. Decides what runs next — calls StyleAnalyst once, then loops LookBuilder and LookCritic until a look is ready to leave the room." />
-              <text class="serif" x="200" y="56">Orchestrator</text>
-              <text x="200" y="72" font-size="9" fill="var(--color-text-secondary)">coordinator</text>
-
-              <rect class="flow-box" x="340" y="35" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="StyleAnalyst" data-desc="Reads your photo history the way a stylist reads a closet — distilling color, silhouette, and mood into a Style DNA, in one Gemini call." />
-              <text class="serif" x="390" y="56">StyleAnalyst</text>
-              <text x="390" y="72" font-size="9" fill="var(--color-text-secondary)">Gemini call</text>
-
-              <rect x="440" y="105" width="360" height="100" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 3" />
-              <text x="620" y="124" font-size="10" letter-spacing="0.08em" fill="#cfa3ab">LOOP — UP TO 3 ROUNDS</text>
-
-              <rect class="flow-box" x="460" y="140" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="LookBuilder" data-desc="Shops the catalog for you — assembling complete, wearable looks built around your Style DNA, not a generic model." />
-              <text class="serif" x="515" y="161">LookBuilder</text>
-              <text x="515" y="177" font-size="9" fill="var(--color-text-secondary)">Gemini call</text>
-
-              <rect class="flow-box" x="650" y="140" width="130" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="LookCritic" data-desc="Your most discerning eye, automated. Pairs real taste with a hard rule check on fit and budget that always has the final say." />
-              <text class="serif" x="715" y="161">LookCritic</text>
-              <text x="715" y="177" font-size="9" fill="var(--color-text-secondary)">Gemini + rule override</text>
-
-              <rect class="flow-box" x="880" y="125" width="100" height="50" rx="3" fill="none" stroke="currentColor" stroke-dasharray="3 3"
-                data-title="Presenter — planned" data-desc="Coming soon: will write a stylist's note and render a preview of the finished look before it reaches your fitting room." />
-              <text class="serif" x="930" y="146">Presenter</text>
-              <text x="930" y="162" font-size="9" fill="var(--color-text-secondary)">note + preview</text>
-
-              <rect class="flow-box" x="1000" y="35" width="90" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Firestore" data-desc="Where a finished look set is saved — once the loop above has produced one worth keeping." />
-              <text class="serif" x="1045" y="56">Firestore</text>
-              <text x="1045" y="72" font-size="9" fill="var(--color-text-secondary)">lookSets</text>
+              <rect class="flow-box" x="0" y="40" width="60" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="App" data-desc="Your photos and style request come in here. While the agents work, every step streams back to the Fitting Room live." />
+              <text class="serif" x="30" y="69" font-size="13">App</text>
+              <rect class="flow-box" x="90" y="40" width="90" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Memory" data-desc="Remembers you between visits: your last Style DNA and lessons from what critics flagged before, stored in Firestore and loaded first." />
+              <text class="serif" x="135" y="61">Memory</text>
+              <text x="135" y="77" font-size="9" fill="var(--color-text-secondary)">recall · code</text>
+              <rect class="flow-box" x="210" y="40" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="StyleAnalyst" data-desc="Reads your photos the way a stylist reads a closet and builds your Style DNA, refining the one it remembers instead of starting over." />
+              <text class="serif" x="265" y="61">StyleAnalyst</text>
+              <text x="265" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
+              <rect class="flow-box" x="350" y="40" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Planner" data-desc="The strategist. Decides how to approach your request and which tools to call, with what arguments, before any look is drafted." />
+              <text class="serif" x="400" y="61">Planner</text>
+              <text x="400" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini · picks tools</text>
+              <rect class="flow-box" x="330" y="150" width="140" height="50" rx="3" fill="none" stroke="currentColor" stroke-dasharray="3 3"
+                data-title="Tools" data-desc="Plain code the Planner can call: searchCatalog narrows the catalog, splitBudget sets a price cap per category, recallMemory brings back past lessons." />
+              <text class="serif" x="400" y="171">Tools</text>
+              <text x="400" y="187" font-size="9" fill="var(--color-text-secondary)">catalog · budget · memory</text>
+              <rect x="490" y="15" width="400" height="232" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 3" />
+              <text x="690" y="32" font-size="10" letter-spacing="0.08em" fill="#cfa3ab">LOOP — UP TO 3 ROUNDS</text>
+              <rect class="flow-box" x="510" y="42" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="LookBuilder" data-desc="Drafts three complete looks from the Planner's shortlist and strategy, applying lessons from your history and fixing every issue from the last round." />
+              <text class="serif" x="565" y="63">LookBuilder</text>
+              <text x="565" y="79" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
+              <rect class="flow-box" x="750" y="42" width="120" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Rule check" data-desc="Pure code, no model: budget math, real product ids, a complete outfit, nothing from your avoid list, no duplicate looks. These facts are never left to an AI." />
+              <text class="serif" x="810" y="63">Rule check</text>
+              <text x="810" y="79" font-size="9" fill="var(--color-text-secondary)">code</text>
+              <rect class="flow-box" x="750" y="160" width="120" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Critic panel" data-desc="ColorCritic, OccasionCritic and StyleFitCritic review the same looks at the same time, each from its own angle, each naming concrete fixes." />
+              <text class="serif" x="810" y="181">Critic panel</text>
+              <text x="810" y="197" font-size="9" fill="var(--color-text-secondary)">3 critics in parallel</text>
+              <rect class="flow-box" x="510" y="160" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Judge" data-desc="Merges the three critics' verdicts and issues. A look only passes if every critic agrees and every hard rule passed; otherwise it goes back to LookBuilder." />
+              <text class="serif" x="565" y="181">Judge</text>
+              <text x="565" y="197" font-size="9" fill="var(--color-text-secondary)">code · final say</text>
+              <rect class="flow-box" x="920" y="40" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Presenter" data-desc="Writes a short stylist's note for each finished look: why it works for you and how to wear it." />
+              <text class="serif" x="970" y="61">Presenter</text>
+              <text x="970" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
+              <rect class="flow-box" x="915" y="160" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
+                data-title="Firestore" data-desc="Saves the finished look set, and updates your memory with your Style DNA and the lessons from this run for next time." />
+              <text class="serif" x="970" y="181">Firestore</text>
+              <text x="970" y="197" font-size="9" fill="var(--color-text-secondary)">looks + memory</text>
             </g>
-            <text x="840" y="140" text-anchor="middle" font-size="9" fill="#cfa3ab">pass →</text>
+            <text x="582" y="128" text-anchor="middle" font-size="9" fill="#cfa3ab">revise</text>
+            <text x="902" y="156" text-anchor="middle" font-size="9" fill="#cfa3ab">pass</text>
           </svg>
           <div class="flow-tooltip" id="flowTooltip">
             <strong class="flow-tooltip-title"></strong>
@@ -207,7 +245,7 @@
         </div>
         </div>
         <p class="flow-scroll-hint">Swipe to see the full diagram →</p>
-        <figcaption class="flow-caption">LookBuilder and LookCritic go back and forth up to three times, refining the look each round — but the final word always belongs to a hard rule check, never just the model's opinion. Hover or tap any step above to see what it does.</figcaption>
+        <figcaption class="flow-caption">A Planner chooses tools before anything is drafted, three specialist critics review every round in parallel, and the agents remember what they learned for your next visit. The final word always belongs to a hard rule check, never just a model's opinion. Hover or tap any step above to see what it does.</figcaption>
       </figure>
     </div>
   </section>
@@ -235,8 +273,8 @@
           <ul>
             <li><b>StyleAnalyst</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Studies your photos to learn your style</span></li>
             <li><b>LookBuilder</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Shops the catalog to put each look together</span></li>
-            <li><b>LookCritic</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Has the final say, pairing taste with a few hard rules that never bend</span></li>
-            <li><b>Presenter</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Will know the exact moment a look is ready to show you</span></li>
+            <li><b>Critic panel + Judge</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Three critics weigh in at once; the Judge pairs their taste with hard rules that never bend</span></li>
+            <li><b>Presenter</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Tells you why each finished look works for you</span></li>
           </ul>
         </div>
       </div>

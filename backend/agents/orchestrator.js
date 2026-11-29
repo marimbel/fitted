@@ -1,104 +1,105 @@
 /**
  * agents/orchestrator.js
  *
- * This file IS the Orchestrator agent: the top-level agent that
- * coordinates Fitted's four named agents.
+ * The Orchestrator: coordinates Fitted's styling agents for one request.
  *
  *   Orchestrator
- *     ├─ StyleAnalyst                       (sequential step, once)
- *     ├─ loop( LookBuilder <-> LookCritic )  (bounded at 3 iterations)
- *     └─ Presenter                          (NOT YET IMPLEMENTED — see TODO)
+ *     ├─ Memory (recall)        code      what earlier runs taught us (agents/memory.js)
+ *     ├─ StyleAnalyst           Gemini    Style DNA from photos, refining the remembered one
+ *     ├─ Planner                Gemini    picks a strategy + tool calls; code runs the tools (agents/tools.js)
+ *     ├─ loop, max 3 rounds:
+ *     │    ├─ LookBuilder       Gemini    3 looks from the Planner's shortlist, strategy and lessons
+ *     │    ├─ rule check        code      budget, catalog ids, completeness, avoid list, duplicates
+ *     │    ├─ CriticPanel       Gemini x3 ColorCritic, OccasionCritic, StyleFitCritic -- in parallel
+ *     │    └─ Judge             code      merges the panel; hard rules always win (applyRuleOverride)
+ *     ├─ Presenter              Gemini    a stylist's note per final look
+ *     └─ Memory (save)          code      Style DNA + lessons for next time
  *
- * NOTE: a sixth agent, StyleScout (agents/styleScout.js), is NOT part
- * of this Orchestrator -- it runs independently, invoked directly from
- * POST /api/style-search, since visual-similarity search ("find more
- * things that look like this photo") doesn't fit the sequential +
- * loop shape above. It follows the same code-decides-facts /
- * model-decides-taste split this file uses (see applyRuleOverride
- * below): a deterministic cosine-similarity ranking step, then one
- * Gemini call that curates and explains the top matches.
+ * Design rules, the same everywhere in the pipeline:
+ *   - The model judges taste; code decides facts. Budget math and catalog
+ *     validity are checked by lookRules.js, and the Judge can never pass a
+ *     look that broke a hard rule, whatever the critics say.
+ *   - Tools are chosen by the model but executed by code (function-calling
+ *     style: tool name + JSON arguments), so they're testable and safe.
+ *   - Optional steps degrade gracefully: if the Planner, Presenter or memory
+ *     fails, the run continues (full catalog / no notes / empty memory) and
+ *     the failure is recorded in the trace.
+ *   - Every step is recorded in `steps` and streamed through `onEvent`, which
+ *     POST /api/looks/generate-stream sends to the app as live progress.
  *
- * One Cloud Run service, agents run in-process (per the review
- * feedback) rather than as a separate deployment.
+ * Google's ADK is a Python framework and this backend is Node/Express, so
+ * this file implements the same architecture directly on the Gemini API:
+ * runOrchestrator() plays ADK's top-level SequentialAgent, the critique
+ * loop its LoopAgent, the critic panel a ParallelAgent, the rule check a
+ * before-agent callback and applyRuleOverride an after-agent callback.
  *
- * IMPLEMENTATION NOTE (see the "ADK on a Node/Express stack" question we
- * sent the professor): Google's Agent Development Kit is a Python
- * framework, but this app is Node/Express per the project spec. This
- * file implements the exact same architecture ADK would enforce —
- * an explicit Orchestrator composed of named agent steps, a bounded
- * critique loop, a before-agent rule check written to shared state,
- * and an after-agent callback that can override the model's verdict —
- * directly against the Gemini API via geminiService.generateStructured(),
- * rather than importing the Python `google-adk` package into a Node
- * process. In ADK terms, runOrchestrator() below plays the role of a
- * top-level SequentialAgent (StyleAnalyst, then the loop, then
- * Presenter), and the loop inside it plays the role of a nested
- * LoopAgent (LookBuilder <-> LookCritic). If the professor's answer
- * says a literal ADK dependency is required, the agent *steps* below
- * stay the same; only the orchestration call (currently a plain loop)
- * would move behind ADK's LoopAgent/SequentialAgent primitives,
- * possibly from a separate Python service.
- *
- * Flow, per round of the loop:
- *   1. LookBuilder drafts (or revises) a set of looks from the
- *      Style DNA (StyleAnalyst's output) + the style request.
- *   2. A beforeAgentCallback runs lookRules.checkLookRules() on each
- *      look and stores the result as `ruleCheck` — pure code, no model
- *      involved, so the arithmetic is always right.
- *   3. LookCritic (a Gemini call constrained by schemas.critiqueSchema)
- *      sees `ruleCheck` + the Style DNA + the request, and returns a
- *      critique: hard-rule violations plus its own styleFit/weather
- *      judgement, each issue naming a concrete fix.
- *   4. An afterAgentCallback forces verdict: "revise" if any code rule
- *      failed (the model can never wave through an over-budget look).
- *      On "pass" it sets escalate = true, which ends the loop early.
- *   5. If revising, LookBuilder's next-round prompt includes the
- *      previous draft + critique.issues, and must address every one.
- *
- * The loop is bounded at 3 iterations; how many rounds a given run took
- * is saved with the result (lookSets.critique.iterations) and can be
- * shown in the UI, per the proposal response.
- *
- * TODO (Project 2, enhancement phase — see the proposal response's
- * "Enhancement order" section): add Presenter as the Orchestrator's
- * final step once the StyleAnalyst/LookBuilder/LookCritic flow is
- * solid. Presenter's job will be to turn the winning look + critique
- * into a friendlier natural-language explanation for the user (and,
- * later, drive virtual try-on image generation). It is intentionally
- * NOT wired in yet — the Orchestrator below only runs the first three
- * agents — so adding it is additive: one more named step appended
- * after the loop, not a restructuring of what's here.
+ * StyleScout (styleScout.js) and Find Similar Styles (similarStyles.js)
+ * are separate agents with their own endpoints.
  */
 import { checkLookRules } from "./lookRules.js";
-import { styleDnaSchema, lookSetSchema, critiqueSchema } from "./schemas.js";
+import { styleDnaSchema, lookSetSchema, critiqueSchema, planSchema, presenterSchema } from "./schemas.js";
 import { generateStructured } from "../services/geminiService.js";
 import { PRODUCTS } from "../data/products.js";
 import { db } from "../config/firestore.js";
+import { TOOL_DESCRIPTIONS, executeToolCalls, shortlistFromToolResults } from "./tools.js";
+import { loadMemory, updateMemory, saveMemory } from "./memory.js";
 
 const MAX_ITERATIONS = 3;
 
 // ---- Agent 1: StyleAnalyst ----
-async function runStyleAnalyst(photoAnalyses, generate = generateStructured, uid = "server") {
+async function runStyleAnalyst(photoAnalyses, generate = generateStructured, uid = "server", previousDna = null) {
+  // Memory: if this person has used Fitted before, refine their previous
+  // Style DNA with the new photos instead of starting from scratch.
+  const memoryNote = previousDna
+    ? "\n\nTheir previous Style DNA (keep stable traits, update what the new photos change):\n" +
+      JSON.stringify(previousDna, null, 2)
+    : "";
   const prompt =
     "You are StyleAnalyst. Summarize this person's personal style as a " +
     "'Style DNA' profile, based on these photo analyses:\n\n" +
-    JSON.stringify(photoAnalyses, null, 2);
+    JSON.stringify(photoAnalyses, null, 2) +
+    memoryNote;
 
   return generate([{ text: prompt }], styleDnaSchema, { label: "StyleAnalyst", uid });
 }
 
 // ---- Agent 2 (loop step): LookBuilder ----
-async function runLookBuilder({ styleDna, styleRequest, previousCritique }, generate = generateStructured, uid = "server") {
+// ---- Agent 2: Planner -- decides the strategy and which tools to call ----
+async function runPlanner({ styleDna, styleRequest, memory }, generate = generateStructured, uid = "server") {
+  const prompt =
+    "You are Planner, the strategist for a team of fashion agents. Decide how to approach this request " +
+    "and which tools to call first (each call: tool name, args as a JSON object string, and why). " +
+    "Usually: one searchCatalog call per category a good look needs (with maxPrice from the budget), " +
+    "splitBudget when there is a budget, and recallMemory if this person has history (" +
+    (memory?.runs || 0) + " previous runs).\n\nTools:\n" + JSON.stringify(TOOL_DESCRIPTIONS, null, 2) +
+    "\n\nStyle DNA:\n" + JSON.stringify(styleDna, null, 2) +
+    "\n\nStyle request:\n" + JSON.stringify(styleRequest, null, 2);
+  return generate([{ text: prompt }], planSchema, { label: "Planner", uid });
+}
+
+// ---- Agent 3 (loop step): LookBuilder ----
+async function runLookBuilder(
+  { styleDna, styleRequest, previousCritique, plan = null, shortlist = null, lessons = [] },
+  generate = generateStructured,
+  uid = "server"
+) {
   const revisionNote = previousCritique
     ? `\n\nYour previous attempt was reviewed and needs revision. Fix every ` +
       `issue below, using the suggested fix where given:\n` +
       JSON.stringify(previousCritique.issues, null, 2)
     : "";
 
+  // The Planner's tool results narrow the catalog to a shortlist; fall
+  // back to the full catalog if the tools found nothing useful.
+  const catalog = shortlist && shortlist.length >= 3 ? shortlist : PRODUCTS;
+  const planNote = plan ? `\n\nPlanner's strategy: ${plan.strategy}` + (plan.budgetCaps ? `\nPrice caps per category: ${JSON.stringify(plan.budgetCaps)}` : "") : "";
+  const lessonNote = lessons.length ? `\n\nLessons from this person's previous looks:\n- ${lessons.join("\n- ")}` : "";
   const prompt =
     "You are LookBuilder. Propose 3 complete outfit looks for this person " +
     "using ONLY product ids from this catalog (never invent an id):\n" +
-    JSON.stringify(PRODUCTS, null, 2) +
+    JSON.stringify(catalog, null, 2) +
+    planNote +
+    lessonNote +
     "\n\nStyle DNA:\n" +
     JSON.stringify(styleDna, null, 2) +
     "\n\nStyle request:\n" +
@@ -109,24 +110,72 @@ async function runLookBuilder({ styleDna, styleRequest, previousCritique }, gene
   return result.looks;
 }
 
-// ---- Agent 3 (loop step): LookCritic ----
-async function runLookCritic({ styleDna, styleRequest, looks, ruleChecks }, generate = generateStructured, uid = "server") {
+// ---- Agent 4 (loop step): LookCritic -- three specialists in parallel ----
+// Each specialist reviews the same looks from one angle, at the same
+// time (Promise.all), and returns the usual critique shape. The Judge
+// below merges them. `ruleCheck` facts are shared with all of them.
+export const SPECIALISTS = [
+  {
+    name: "ColorCritic",
+    focus: "color harmony and palette: do the colors in each look work together and suit the Style DNA's palette? Use rule 'color'.",
+  },
+  {
+    name: "OccasionCritic",
+    focus: "occasion, formality and weather: is each look right for the stated occasion, formality level and weather? Use rules 'occasion', 'formality' or 'weather'.",
+  },
+  {
+    name: "StyleFitCritic",
+    focus: "personal style: does each look feel like this person (their Style DNA), not a generic outfit? Use rule 'styleFit'.",
+  },
+];
+
+async function runSpecialistCritic(specialist, { styleDna, styleRequest, looks, ruleChecks }, generate, uid) {
   const prompt =
-    "You are LookCritic. Review these candidate looks. `ruleCheck` below " +
-    "is the result of deterministic code checks (budget math, catalog " +
-    "validity, category completeness, avoid-word matches, duplicates) — " +
-    "trust it completely for those facts; you do not need to re-check " +
-    "the arithmetic. On top of that, judge whether each look actually " +
-    "fits the Style DNA, the weather, and the occasion. Return verdict " +
-    "'pass' only if ruleCheck shows no failures AND the looks genuinely " +
-    "fit; otherwise 'revise', with one issue per problem naming a " +
-    "concrete fix (which product id to swap, etc).\n\n" +
+    `You are ${specialist.name}, one of three specialist critics. Judge ONLY ${specialist.focus} ` +
+    "`ruleCheck` holds deterministic code checks (budget math, catalog validity, completeness, avoid words, " +
+    "duplicates) -- trust it; don't re-check arithmetic. Return 'pass' if the looks are good from your angle, " +
+    "otherwise 'revise' with one issue per problem naming a concrete fix (which product id to swap).\n\n" +
     "Style DNA:\n" + JSON.stringify(styleDna, null, 2) +
     "\n\nStyle request:\n" + JSON.stringify(styleRequest, null, 2) +
     "\n\nLooks:\n" + JSON.stringify(looks, null, 2) +
     "\n\nruleCheck (per look, same order):\n" + JSON.stringify(ruleChecks, null, 2);
+  const critique = await generate([{ text: prompt }], critiqueSchema, { label: specialist.name, uid });
+  return { critic: specialist.name, ...critique };
+}
 
-  return generate([{ text: prompt }], critiqueSchema, { label: "LookCritic", uid });
+// ---- Judge: merge the specialists (pure code, unit-tested) ----
+// Pass only if every specialist passed; issues are combined, with exact
+// duplicates (same look, rule and problem) kept once.
+export function judgeCritiques(critiques) {
+  const issues = [];
+  const seen = new Set();
+  critiques.forEach((c) =>
+    (c.issues || []).forEach((issue) => {
+      const key = `${issue.lookIndex}|${issue.rule}|${String(issue.problem).toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        issues.push({ ...issue, critic: c.critic });
+      }
+    })
+  );
+  const verdict = critiques.every((c) => c.verdict === "pass") ? "pass" : "revise";
+  return {
+    verdict,
+    issues,
+    panel: critiques.map((c) => ({ critic: c.critic, verdict: c.verdict, issueCount: (c.issues || []).length })),
+  };
+}
+
+// ---- Agent 5: Presenter -- a stylist's note for each final look ----
+async function runPresenter({ styleDna, styleRequest, looks }, generate, uid) {
+  const prompt =
+    "You are Presenter, Fitted's stylist. For each look, write one warm, specific sentence (max 30 words) " +
+    "telling this person why it works for them and how to wear it. Refer to pieces by name, not id.\n\n" +
+    "Catalog:\n" + JSON.stringify(PRODUCTS.map(({ id, name }) => ({ id, name }))) +
+    "\n\nStyle DNA:\n" + JSON.stringify(styleDna) +
+    "\n\nRequest:\n" + JSON.stringify(styleRequest) +
+    "\n\nLooks:\n" + JSON.stringify(looks);
+  return generate([{ text: prompt }], presenterSchema, { label: "Presenter", uid });
 }
 
 // ---- afterAgentCallback: code has the final say, not the model ----
@@ -180,43 +229,131 @@ export function applyRuleOverride(critique, ruleChecks) {
  */
 export async function runOrchestrator(
   { uid, photoAnalyses, styleRequest },
-  { generate = generateStructured, firestore = db } = {}
+  { generate = generateStructured, firestore = db, onEvent = () => {}, now = () => Date.now() } = {}
 ) {
-  // Step 1: StyleAnalyst (sequential, runs once).
-  const styleDna = await runStyleAnalyst(photoAnalyses, generate, uid);
+  // Every step is recorded in `steps` (and streamed through onEvent, which
+  // POST /api/looks/generate-stream turns into live progress in the app).
+  const steps = [];
+  async function step(agent, action, fn) {
+    onEvent({ type: "step-start", agent, action });
+    const startedAt = now();
+    try {
+      const { result, detail } = await fn();
+      const entry = { agent, action, detail, ms: now() - startedAt, status: "ok" };
+      steps.push(entry);
+      onEvent({ type: "step", ...entry });
+      return result;
+    } catch (err) {
+      const entry = { agent, action, detail: err.message, ms: now() - startedAt, status: "error" };
+      steps.push(entry);
+      onEvent({ type: "step", ...entry });
+      throw err;
+    }
+  }
 
-  // Step 2: loop(LookBuilder <-> LookCritic), bounded at MAX_ITERATIONS.
+  // Step 0: Memory -- what earlier runs taught us about this person.
+  const memory = await step("Memory", "Recall this person's history", async () => {
+    const m = await loadMemory(firestore, uid);
+    return {
+      result: m,
+      detail: m.runs ? [`${m.runs} previous run(s)`, ...(m.lessons || [])] : ["First run -- no history yet"],
+    };
+  });
+
+  // Step 1: StyleAnalyst (once), refining any remembered Style DNA.
+  const styleDna = await step("StyleAnalyst", "Build the Style DNA", async () => {
+    const dna = await runStyleAnalyst(photoAnalyses, generate, uid, memory.styleDna || null);
+    return { result: dna, detail: [dna.summary || "Style DNA ready"] };
+  });
+
+  // Step 2: Planner chooses tools; code executes them.
+  const plan = await step("Planner", "Choose a strategy and tools", async () => {
+    let raw;
+    try {
+      raw = await runPlanner({ styleDna, styleRequest, memory }, generate, uid);
+    } catch (err) {
+      // Planning is an optimization: if it fails, build from the full catalog.
+      return { result: null, detail: [`Planner unavailable (${err.message}); using the full catalog`] };
+    }
+    const toolResults = executeToolCalls(raw?.toolCalls, { memory });
+    const shortlist = shortlistFromToolResults(toolResults);
+    const budgetCaps = toolResults.find((r) => r.tool === "splitBudget" && r.output)?.output || null;
+    return {
+      result: { ...raw, toolResults, shortlist, budgetCaps },
+      detail: [
+        raw?.strategy || "",
+        ...toolResults.map((r) =>
+          r.error
+            ? `${r.tool}: error -- ${r.error}`
+            : `${r.tool}(${JSON.stringify(r.args)}) -> ${Array.isArray(r.output) ? `${r.output.length} products` : JSON.stringify(r.output)}`
+        ),
+      ].filter(Boolean),
+    };
+  });
+
+  // Step 3: loop(LookBuilder -> rule check -> specialist critics -> Judge), bounded.
   const agentTrace = [];
   let looks = [];
   let critique = null;
 
   for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
-    looks = await runLookBuilder({ styleDna, styleRequest, previousCritique: critique }, generate, uid);
+    looks = await step("LookBuilder", `Draft looks (round ${iteration})`, async () => {
+      const drafted = await runLookBuilder(
+        { styleDna, styleRequest, previousCritique: critique, plan, shortlist: plan?.shortlist, lessons: memory.lessons || [] },
+        generate,
+        uid
+      );
+      return { result: drafted, detail: drafted.map((l, i) => `Look ${i + 1}: ${(l.productIds || []).join(", ")}`) };
+    });
 
-    // beforeAgentCallback: deterministic rule checks, written to what
-    // would be ADK session state as `ruleCheck`.
+    // beforeAgentCallback: deterministic rule checks (shared "ruleCheck" state).
     const ruleChecks = looks.map((look) => checkLookRules(look, styleRequest, looks));
 
-    const rawCritique = await runLookCritic({ styleDna, styleRequest, looks, ruleChecks }, generate, uid);
-    critique = applyRuleOverride(rawCritique, ruleChecks);
+    const panel = await step("CriticPanel", `Three critics review in parallel (round ${iteration})`, async () => {
+      const critiques = await Promise.all(
+        SPECIALISTS.map((s) => runSpecialistCritic(s, { styleDna, styleRequest, looks, ruleChecks }, generate, uid))
+      );
+      return { result: critiques, detail: critiques.map((c) => `${c.critic}: ${c.verdict} (${(c.issues || []).length} issues)`) };
+    });
+
+    critique = await step("Judge", `Merge verdicts + hard rules (round ${iteration})`, async () => {
+      const merged = applyRuleOverride(judgeCritiques(panel), ruleChecks);
+      const failed = ruleChecks.filter((c) => !c.passed).length;
+      return {
+        result: merged,
+        detail: [`Verdict: ${merged.verdict}`, `${merged.issues.length} issue(s)`, failed ? `${failed} look(s) failed a hard rule` : "All hard rules passed"],
+      };
+    });
 
     agentTrace.push({ iteration, looks, ruleChecks, critique });
-
     if (critique.verdict === "pass") break;
   }
 
-  // Step 3: Presenter — NOT YET IMPLEMENTED, see the TODO at the top of
-  // this file. When added, it runs here, after the loop settles and
-  // before the result is saved, taking the winning `looks` + `critique`
-  // and returning a user-facing explanation (and, later, a try-on
-  // image). Until then the Orchestrator's output is exactly what
-  // LookCritic's last pass produced.
+  // Step 4: Presenter -- stylist notes (optional polish: failures don't sink the run).
+  const notes = await step("Presenter", "Write the stylist's notes", async () => {
+    try {
+      const out = await runPresenter({ styleDna, styleRequest, looks }, generate, uid);
+      return { result: out.notes || [], detail: [`${(out.notes || []).length} note(s)`] };
+    } catch (err) {
+      return { result: [], detail: [`Skipped (${err.message})`] };
+    }
+  });
+  looks = looks.map((look, i) => ({ ...look, stylistNote: notes.find((n) => n.lookIndex === i)?.note || null }));
+
+  // Step 5: Memory -- remember the Style DNA and what the critics flagged.
+  await step("Memory", "Save what this run learned", async () => {
+    const updated = updateMemory(memory, { styleDna, rounds: agentTrace });
+    const saved = await saveMemory(firestore, uid, updated);
+    return { result: updated, detail: saved ? updated.lessons.length ? updated.lessons : ["No new lessons"] : ["Memory not saved (storage unavailable)"] };
+  });
 
   const result = {
     styleDna,
     looks,
     critique: { ...critique, iterations: agentTrace.length },
+    plan: plan ? { goal: plan.goal, strategy: plan.strategy, toolResults: plan.toolResults } : null,
     agentTrace,
+    steps,
   };
 
   const docRef = await firestore.collection(`users/${uid}/lookSets`).add({
@@ -225,5 +362,7 @@ export async function runOrchestrator(
     createdAt: new Date().toISOString(),
   });
 
-  return { id: docRef.id, ...result };
+  const final = { id: docRef.id, ...result };
+  onEvent({ type: "result", result: final });
+  return final;
 }

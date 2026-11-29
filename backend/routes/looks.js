@@ -32,6 +32,33 @@ router.post("/generate", verifyAuthToken, async (req, res) => {
   }
 });
 
+/**
+ * POST /api/looks/generate-stream -- same body and result as /generate,
+ * but streamed as Server-Sent Events so the app can show each agent step
+ * live: "step-start" / "step" events while the Orchestrator works, then a
+ * final "result" (or "error") event. Read with fetch() + a stream reader
+ * (EventSource can't send a POST body or an auth header).
+ */
+router.post("/generate-stream", verifyAuthToken, async (req, res) => {
+  const { photoAnalyses, styleRequest } = req.body;
+  if (!photoAnalyses?.length || !styleRequest) {
+    return res.status(400).json({ error: "photoAnalyses (non-empty) and styleRequest are required" });
+  }
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  const send = (event) => res.write(`data: ${JSON.stringify(event)}\n\n`);
+  // Comment lines keep proxies from closing a quiet connection during long model calls.
+  const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 15000);
+  try {
+    await runOrchestrator({ uid: req.user.uid, photoAnalyses, styleRequest }, { onEvent: send });
+  } catch (err) {
+    send({ type: "error", error: err.message });
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
+});
+
 router.get("/saved", verifyAuthToken, async (req, res) => {
   try {
     const snapshot = await db.collection(`users/${req.user.uid}/savedLooks`).get();

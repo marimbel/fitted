@@ -1268,3 +1268,19 @@
 .find-similar-card-reason { margin: 0 0 0.35rem; color: var(--color-text-secondary); font-style: italic; }
 .find-similar-trace { margin: var(--space-sm) 0; font-size: 0.85rem; }
 .find-similar-trace summary { cursor: pointer; }
+
+/* ---- Live agent trace (AgentTracePanel.jsx) ---- */
+.agent-trace { border: 1px solid var(--color-border); background: var(--color-card); padding: 0.8rem 1rem; margin-bottom: var(--space-sm); font-size: 0.85rem; }
+.agent-trace summary { cursor: pointer; font-weight: 600; }
+.agent-trace-list { list-style: none; padding: 0; margin: 0.6rem 0 0; }
+.agent-trace-step { border-left: 2px solid var(--color-border); padding: 0.35rem 0 0.5rem 0.8rem; margin-left: 0.3rem; }
+.agent-trace-step.is-ok { border-left-color: var(--color-accent); }
+.agent-trace-step.is-error { border-left-color: #b0523f; }
+.agent-trace-step.is-running { border-left-color: var(--color-dark); animation: agent-pulse 1.2s ease-in-out infinite; }
+@keyframes agent-pulse { 50% { opacity: 0.55; } }
+.agent-trace-head { display: flex; gap: 0.6rem; align-items: baseline; }
+.agent-trace-role { color: var(--color-text-secondary); font-size: 0.75rem; }
+.agent-trace-ms { margin-left: auto; color: var(--color-text-secondary); font-size: 0.75rem; }
+.agent-trace-action { color: var(--color-text); }
+.agent-trace-step ul { margin: 0.2rem 0 0; padding-left: 1rem; color: var(--color-text-secondary); }
+.look-card-note { font-family: var(--font-serif); font-style: italic; margin-top: 0.4rem; }
