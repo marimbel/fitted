@@ -480,11 +480,37 @@ agents with their own endpoints:
 | **StyleScout** | embeddings + Gemini | *(own endpoint)* Ranks the catalog by visual similarity to a reference photo (Vertex AI multimodal embeddings), then Gemini curates. |
 | **Find Similar Styles** | Gemini + web tool | *(own endpoint)* StyleReader → SearchPlanner → ShoppingSearch (Google Shopping via SerpApi) → Ranker. See below. |
 
-Google's ADK is a Python framework and this backend is Node/Express, so the
-same architecture is implemented directly on the Gemini API:
-`runOrchestrator()` is the top-level SequentialAgent, the critique loop a
-LoopAgent (max 3 rounds), the critic panel a ParallelAgent, the rule check a
-before-agent callback and `applyRuleOverride()` an after-agent callback.
+### Google ADK version (`adk/`)
+
+The same pipeline is also built with **Google's Agent Development Kit for
+JavaScript** (`@google/adk`) in `adk/fitted_stylist/agent.js`, using ADK's
+own classes:
+
+| ADK class | Fitted agent |
+|---|---|
+| `SequentialAgent` | `FittedStylist` (root): StyleAnalyst → Planner → loop → Presenter |
+| `LlmAgent` + `outputSchema` | StyleAnalyst (reads attached photos **and audio**), LookBuilder, the three critics |
+| `LlmAgent` + `FunctionTool` | Planner calls `search_catalog` and `split_budget` (real function calling) |
+| `LoopAgent` (`maxIterations: 3`) | `BuildCritiqueLoop`: LookBuilder → CriticPanel → Judge |
+| `ParallelAgent` | `CriticPanel`: ColorCritic, OccasionCritic, StyleFitCritic |
+| `beforeAgentCallback` | runs `backend/agents/lookRules.js` before the critics → `state.rule_check` |
+| custom `BaseAgent` | `Judge` (code only) merges critiques, enforces hard rules, escalates on pass |
+
+It reuses the backend's catalog and `lookRules.js`, so both versions enforce
+the same rules. Run and deploy it with the ADK tools:
+
+```bash
+cd adk && npm install
+echo "GEMINI_API_KEY=your-key" > fitted_stylist/.env   # git-ignored
+npm run web        # ADK Dev UI at http://localhost:8000 (events, state, graph)
+npm test           # offline test with a fake model: 2 rounds, then pass
+npx adk deploy cloud_run . --service-name fitted-adk-agents --region us-central1 --with-ui
+```
+
+The Express backend keeps its own copy of the pipeline
+(`backend/agents/orchestrator.js`) because it adds Firestore memory, the
+live SSE trace and per-user saving; the ADK version is the one to open in
+the ADK Dev UI and deploy as a standalone agent service.
 
 ### Design rules
 

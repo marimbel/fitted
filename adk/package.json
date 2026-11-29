@@ -1,0 +1,19 @@
+{
+  "name": "fitted-adk-agents",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fitted's stylist pipeline built with Google's Agent Development Kit (ADK for JavaScript)",
+  "type": "module",
+  "scripts": {
+    "web": "adk web .",
+    "test": "node --test tests/*.test.js",
+    "deploy": "adk deploy cloud_run . --service-name fitted-adk-agents --region us-central1 --with-ui"
+  },
+  "dependencies": {
+    "@google/adk": "^2.5.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@google/adk-devtools": "^2.5.0"
+  }
+}

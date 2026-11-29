@@ -1,4 +1,5 @@
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
+import GeminiCallDetails from "../components/GeminiCallDetails.jsx";
 import { useGooglePhotosPicker } from "../hooks/useGooglePhotosPicker.js";
 
 /**
@@ -79,21 +80,25 @@ export default function GooglePhotosPage({ auth, photoAnalyses, onAnalysesAdded,
             <div className="google-photos-grid">
               {photoAnalyses.map((analysis, index) => {
                 const dataUrl = toDataUrl(analysis);
+                // Everything except the image bytes and call details is what Gemini returned.
+                const { previewBase64, mimeType, geminiCall, ...geminiResult } = analysis;
                 return (
-                  <button
-                    key={analysis.id || index}
-                    type="button"
-                    className={`google-photo-thumb${activePhoto === dataUrl ? " is-active" : ""}`}
-                    onClick={() => onPhotoSelected(dataUrl)}
-                  >
-                    <div className="google-photo-thumb-media">
-                      <img src={dataUrl} alt="Imported from Google Photos" />
-                    </div>
-                    <p className="google-photo-thumb-caption">
-                      {analysis.garments?.length ? analysis.garments.join(", ") : "Analyzed photo"}
-                    </p>
-                    {activePhoto === dataUrl && <span className="google-photo-thumb-badge">In use</span>}
-                  </button>
+                  <div key={analysis.id || index} className="google-photo-item">
+                    <button
+                      type="button"
+                      className={`google-photo-thumb${activePhoto === dataUrl ? " is-active" : ""}`}
+                      onClick={() => onPhotoSelected(dataUrl)}
+                    >
+                      <div className="google-photo-thumb-media">
+                        <img src={dataUrl} alt="Imported from Google Photos" />
+                      </div>
+                      <p className="google-photo-thumb-caption">
+                        {analysis.garments?.length ? analysis.garments.join(", ") : "Analyzed photo"}
+                      </p>
+                      {activePhoto === dataUrl && <span className="google-photo-thumb-badge">In use</span>}
+                    </button>
+                    <GeminiCallDetails call={geminiCall} result={geminiResult} />
+                  </div>
                 );
               })}
             </div>

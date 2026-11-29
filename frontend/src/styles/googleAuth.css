@@ -87,3 +87,17 @@
   gap: var(--space-xs);
   flex-wrap: wrap;
 }
+
+/* Google's own button, centered in the modal. min-height keeps the
+   modal from jumping while the button is being drawn. */
+.google-auth-button-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.google-auth-modal-note {
+  margin: var(--space-sm) 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}

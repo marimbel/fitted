@@ -249,3 +249,10 @@ describe("Memory (agents/memory.js)", () => {
     assert.equal(second.styleDna.summary, "b");
   });
 });
+
+test("display-only fields (image previews, call details) never reach a prompt", async () => {
+  const { stripDisplayFields } = await import("../agents/orchestrator.js");
+  const cleaned = stripDisplayFields({ garments: ["tee"], previewBase64: "AAAA", mimeType: "image/jpeg", geminiCall: { model: "x" } });
+  assert.deepEqual(cleaned, { garments: ["tee"] });
+  assert.equal(stripDisplayFields(null), null);
+});

@@ -227,10 +227,24 @@ export function applyRuleOverride(critique, ruleChecks) {
  * and the rule-override escalation — runs deterministically with no
  * network calls and no credentials.
  */
+// Fields the browser keeps for display only. They must never reach a
+// prompt: previewBase64 alone can be megabytes of image text, which made
+// StyleAnalyst slow and expensive for photos imported from Google Photos.
+const DISPLAY_ONLY_FIELDS = ["previewBase64", "imageBase64", "mimeType", "geminiCall"];
+
+export function stripDisplayFields(item) {
+  if (!item || typeof item !== "object") return item;
+  const copy = { ...item };
+  DISPLAY_ONLY_FIELDS.forEach((field) => delete copy[field]);
+  return copy;
+}
+
 export async function runOrchestrator(
-  { uid, photoAnalyses, styleRequest },
+  { uid, photoAnalyses: rawPhotoAnalyses, styleRequest: rawStyleRequest },
   { generate = generateStructured, firestore = db, onEvent = () => {}, now = () => Date.now() } = {}
 ) {
+  const photoAnalyses = (rawPhotoAnalyses || []).map(stripDisplayFields);
+  const styleRequest = stripDisplayFields(rawStyleRequest);
   // Every step is recorded in `steps` (and streamed through onEvent, which
   // POST /api/looks/generate-stream turns into live progress in the app).
   const steps = [];

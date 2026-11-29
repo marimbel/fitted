@@ -10,6 +10,7 @@
  *   idToken  - needed to call the backend when the recording is submitted
  *   onParsed - (styleRequest | null) => void; null when the result is discarded
  */
+import GeminiCallDetails from "./GeminiCallDetails.jsx";
 import { useEffect, useRef, useState } from "react";
 
 const MAX_SECONDS = 60;
@@ -114,6 +115,10 @@ export default function StyleRequestRecorder({ recorder, idToken, onParsed }) {
             {styleRequest.mustHaves?.length > 0 && <li>Must-haves: {styleRequest.mustHaves.join(", ")}</li>}
             {styleRequest.avoid?.length > 0 && <li>Avoid: {styleRequest.avoid.join(", ")}</li>}
           </ul>
+          {(() => {
+            const { geminiCall, ...geminiResult } = styleRequest;
+            return <GeminiCallDetails call={geminiCall} result={geminiResult} title="How Gemini heard this" />;
+          })()}
         </div>
       )}
     </div>

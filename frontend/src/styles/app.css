@@ -1284,3 +1284,80 @@
 .agent-trace-action { color: var(--color-text); }
 .agent-trace-step ul { margin: 0.2rem 0 0; padding-left: 1rem; color: var(--color-text-secondary); }
 .look-card-note { font-family: var(--font-serif); font-style: italic; margin-top: 0.4rem; }
+
+/* ---------------------------------------------------------------------
+   Gemini call inspector (GeminiCallDetails.jsx): a quiet disclosure
+   under a photo analysis or voice request showing the API call made
+   and the JSON returned.
+   --------------------------------------------------------------------- */
+.google-photo-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.gemini-call {
+  margin-top: var(--space-xs);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  text-align: left;
+}
+
+.gemini-call summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.gemini-call[open] {
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-secondary, #efeee9);
+}
+
+.gemini-call-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px var(--space-sm);
+  margin: var(--space-sm) 0;
+}
+
+.gemini-call-grid dt {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.gemini-call-grid dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gemini-call-prompt {
+  margin: 2px 0 0;
+  font-style: italic;
+}
+
+.gemini-call-label {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.gemini-call-json {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-sm);
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gemini-call code {
+  font-size: 0.75rem;
+}

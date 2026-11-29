@@ -115,7 +115,8 @@ export default function App() {
     apiFetch("/api/shop/products")
       .then(({ products }) => {
         if (!cancelled) {
-          setShopProducts(products);
+          // Guard: a bad or empty response must never crash the whole app.
+          setShopProducts(Array.isArray(products) ? products : []);
           setShopStatus("done");
         }
       })

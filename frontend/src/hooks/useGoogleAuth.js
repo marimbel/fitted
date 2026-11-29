@@ -17,7 +17,7 @@
  * encapsulates "how do we sign in with Google" so FittingRoomPage can
  * just call useGoogleAuth() and get back simple values/functions.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../services/apiClient.js";
 import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
@@ -29,7 +29,6 @@ export function useGoogleAuth() {
   const [idToken, setIdToken] = useState(null);
   const [profile, setProfile] = useState(null); // { uid, email, name, picture }
   const [accessToken, setAccessToken] = useState(null);
-  const buttonRef = useRef(null);
   const tokenClientRef = useRef(null);
 
   const clientId = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID;
@@ -58,42 +57,85 @@ export function useGoogleAuth() {
     }
   }, [idToken, profile, accessToken]);
 
+  // ---- Wait for Google's script ----
+  // app.html / login.html load https://accounts.google.com/gsi/client
+  // with `async defer`, so React often mounts BEFORE window.google
+  // exists. We poll briefly until it appears (or give up after ~10s
+  // and report "failed", e.g. an ad blocker stopped the script).
+  // googleStatus: "loading" -> "ready" | "failed" | "no-client-id"
+  const [googleStatus, setGoogleStatus] = useState(clientId ? "loading" : "no-client-id");
+
   useEffect(() => {
-    if (!clientId || !window.google || !buttonRef.current) return;
+    if (!clientId) return undefined;
+    let attempts = 0;
+    let timerId = null;
 
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: async (response) => {
-        setIdToken(response.credential);
-        // Ask the backend to verify the token and send back the
-        // trusted profile, rather than trusting whatever we decode
-        // client-side ourselves.
-        try {
-          const { user } = await apiFetch("/api/auth/me", { idToken: response.credential });
-          setProfile(user);
-          trackEvent({ category: "Auth", action: "Signed In", label: "Google Sign-In" });
-          logEvent("sign_in_succeeded", { uid: user?.uid });
-        } catch (err) {
-          setProfile(null);
-          logError("sign_in_failed", err);
-        }
-      },
-    });
-    window.google.accounts.id.renderButton(buttonRef.current, {
-      theme: "outline",
-      size: "large",
-      text: "signin_with",
-    });
+    function initializeGoogle() {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async (response) => {
+          setIdToken(response.credential);
+          // Ask the backend to verify the token and send back the
+          // trusted profile, rather than trusting whatever we decode
+          // client-side ourselves.
+          try {
+            const { user } = await apiFetch("/api/auth/me", { idToken: response.credential });
+            setProfile(user);
+            trackEvent({ category: "Auth", action: "Signed In", label: "Google Sign-In" });
+            logEvent("sign_in_succeeded", { uid: user?.uid });
+          } catch (err) {
+            setProfile(null);
+            setIdToken(null);
+            logError("sign_in_failed", err);
+          }
+        },
+      });
 
-    // The access-token client is separate from sign-in: it's only
-    // requested (and only prompts the user) when something that
-    // actually needs Photos access is clicked.
-    tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: PHOTOS_SCOPE,
-      callback: (tokenResponse) => setAccessToken(tokenResponse.access_token),
-    });
+      // The access-token client is separate from sign-in: it's only
+      // requested (and only prompts the user) when something that
+      // actually needs Photos access is clicked.
+      tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: PHOTOS_SCOPE,
+        callback: (tokenResponse) => setAccessToken(tokenResponse.access_token),
+      });
+      setGoogleStatus("ready");
+    }
+
+    function checkForGoogle() {
+      if (window.google?.accounts?.id) {
+        initializeGoogle();
+      } else if (attempts++ < 100) {
+        timerId = setTimeout(checkForGoogle, 100);
+      } else {
+        setGoogleStatus("failed");
+        logError("google_script_missing", new Error("accounts.google.com/gsi/client did not load"));
+      }
+    }
+
+    checkForGoogle();
+    return () => clearTimeout(timerId);
   }, [clientId]);
+
+  // Draws Google's official button into a given element. Each
+  // GoogleSignInButton calls this with its OWN element, when its modal
+  // opens -- so it works no matter which page the button is on, how
+  // many buttons exist, or whether the page mounted before Google's
+  // script loaded (the three reasons the old single shared ref showed
+  // an empty modal).
+  const renderGoogleButton = useCallback(
+    (element) => {
+      if (googleStatus !== "ready" || !element) return;
+      element.innerHTML = "";
+      window.google.accounts.id.renderButton(element, {
+        theme: "outline",
+        size: "large",
+        text: "signin_with",
+        width: 280,
+      });
+    },
+    [googleStatus]
+  );
 
   function requestPhotosAccess() {
     tokenClientRef.current?.requestAccessToken();
@@ -119,7 +161,8 @@ export function useGoogleAuth() {
   }
 
   return {
-    buttonRef,
+    googleStatus,
+    renderGoogleButton,
     idToken,
     profile,
     isSignedIn: Boolean(idToken && profile),
