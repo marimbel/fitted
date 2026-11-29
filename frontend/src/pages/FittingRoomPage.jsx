@@ -10,6 +10,7 @@ import LookResultsPanel from "../components/LookResultsPanel.jsx";
 import AddStylesModal from "../components/AddStylesModal.jsx";
 import ExploreStyleModal from "../components/ExploreStyleModal.jsx";
 import LookBuilderModal from "../components/LookBuilderModal.jsx";
+import FindSimilarModal from "../components/FindSimilarModal.jsx";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
@@ -76,6 +77,8 @@ export default function FittingRoomPage({
   onRemoveSelectedProduct,
   favoriteIds,
   onToggleFavorite,
+  likedItems = [],
+  onToggleExternalItem,
   auth,
   photoAnalyses,
 }) {
@@ -141,6 +144,9 @@ export default function FittingRoomPage({
   // handleGenerateLooks pipeline the voice/text/Explore-by-Style paths
   // already use, built from quiz picks instead of a Gemini parse. ---
   const [isLookBuilderOpen, setIsLookBuilderOpen] = useState(false);
+  // --- Find Similar Styles (FindSimilarModal.jsx): the agent that finds
+  // real products online like the pieces saved in My Closet.
+  const [isFindSimilarOpen, setIsFindSimilarOpen] = useState(false);
   // What the last finished quiz learned ({ gender, style, season,
   // category, likedPhotos, ... }) -- shown as a one-line summary above
   // the AI recommendations so the result is visible even before the
@@ -457,8 +463,20 @@ export default function FittingRoomPage({
           <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsLookBuilderOpen(true)}>
             LookBuilder
           </button>
+          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsFindSimilarOpen(true)}>
+            Find Similar Styles
+          </button>
         </div>
       </div>
+
+      <FindSimilarModal
+        isOpen={isFindSimilarOpen}
+        onClose={() => setIsFindSimilarOpen(false)}
+        likedItems={likedItems}
+        auth={auth}
+        savedIds={favoriteIds}
+        onToggleSave={onToggleExternalItem}
+      />
 
       <ExploreStyleModal
         isOpen={isExploreStyleOpen}

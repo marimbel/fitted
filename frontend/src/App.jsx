@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { readClosetIds, writeClosetIds, readInspirationItems } from "./services/closetStorage.js";
+import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem } from "./services/closetStorage.js";
+import { PRODUCTS } from "./data/products.js";
 import Navbar from "./components/Navbar.jsx";
 import SpaTabs from "./components/SpaTabs.jsx";
 import FittingRoomPage from "./pages/FittingRoomPage.jsx";
@@ -53,7 +54,7 @@ export default function App() {
   // reloads and includes items saved on the Inspiration page. Passing a
   // FUNCTION to useState makes React read storage only on first render.
   const [favoriteIds, setFavoriteIds] = useState(() => readClosetIds());
-  const [inspirationItems] = useState(() => readInspirationItems());
+  const [inspirationItems, setInspirationItems] = useState(() => readInspirationItems());
 
   // Whenever favoriteIds changes, write it back to localStorage.
   useEffect(() => {
@@ -148,6 +149,21 @@ export default function App() {
     });
   }
 
+  // Save/unsave an item that isn't in the app's catalogs (e.g. a product
+  // Find Similar Styles found online): keep its details for My Looks,
+  // then toggle it like any other favorite.
+  function handleToggleExternalItem(item) {
+    saveExternalItem(item);
+    setInspirationItems(readInspirationItems());
+    handleToggleFavorite(item);
+  }
+
+  // Everything currently in My Closet, from all three sources -- what
+  // Find Similar Styles offers to search from.
+  const likedItems = [...PRODUCTS, ...shopProducts, ...inspirationItems].filter(
+    (item, index, all) => favoriteIds.includes(item.id) && all.findIndex((other) => other.id === item.id) === index
+  );
+
   return (
     <HashRouter>
       <RouteTracker />
@@ -168,6 +184,8 @@ export default function App() {
                 onRemoveSelectedProduct={handleRemoveSelectedProduct}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
+                likedItems={likedItems}
+                onToggleExternalItem={handleToggleExternalItem}
                 auth={auth}
                 photoAnalyses={photoAnalyses}
               />

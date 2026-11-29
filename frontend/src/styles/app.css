@@ -1222,3 +1222,49 @@
   padding-top: var(--space-lg);
   border-top: 1px solid var(--color-border);
 }
+
+/* ---- Find Similar Styles (FindSimilarModal.jsx) ---- */
+.find-similar-title { font-size: 1.7rem; margin: 0.25rem 0 0.6rem; }
+.find-similar-note { color: var(--color-text-secondary); font-size: 0.92rem; }
+.find-similar-error { color: #b0523f; font-size: 0.88rem; }
+.find-similar-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 0.6rem;
+  margin: var(--space-sm) 0 var(--space-md);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.find-similar-pick {
+  padding: 0;
+  border: 2px solid transparent;
+  background: var(--color-card);
+  text-align: left;
+  cursor: pointer;
+}
+.find-similar-pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+.find-similar-pick span { display: block; font-size: 0.72rem; padding: 0.25rem 0.35rem; color: var(--color-text-secondary); }
+.find-similar-pick.is-picked { border-color: var(--color-dark); }
+.find-similar-steps { list-style: none; padding: 0; margin: var(--space-md) 0; }
+.find-similar-steps li { padding: 0.55rem 0; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); }
+.find-similar-steps li.is-active { color: var(--color-text); }
+.find-similar-steps li.is-done::after { content: " \2713"; color: var(--color-accent); }
+.find-similar-summary { font-family: var(--font-serif); font-size: 1.1rem; margin-bottom: var(--space-sm); }
+.find-similar-group { border-top: 1px solid var(--color-border); padding-top: var(--space-sm); margin-bottom: var(--space-md); }
+.find-similar-group-head { display: flex; gap: 0.8rem; align-items: center; margin-bottom: var(--space-sm); }
+.find-similar-group-head img { width: 56px; height: 72px; object-fit: cover; }
+.find-similar-group-head h3 { font-size: 1.1rem; margin: 0; text-transform: capitalize; }
+.find-similar-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.9rem; }
+.find-similar-card { font-size: 0.8rem; }
+.find-similar-card-img { position: relative; background: #fff; border: 1px solid var(--color-border); }
+.find-similar-card-img img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; display: block; }
+.find-similar-card-img .insp-heart {
+  position: absolute; top: 0.35rem; right: 0.35rem; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--color-border); background: rgba(255, 255, 255, 0.94); color: var(--color-text-secondary);
+}
+.find-similar-card-img .insp-heart.is-active { color: #b0523f; border-color: #b0523f; }
+.find-similar-card-title { margin: 0.4rem 0 0.15rem; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.find-similar-card-meta { margin: 0 0 0.25rem; color: var(--color-text-secondary); }
+.find-similar-card-reason { margin: 0 0 0.35rem; color: var(--color-text-secondary); font-style: italic; }
+.find-similar-trace { margin: var(--space-sm) 0; font-size: 0.85rem; }
+.find-similar-trace summary { cursor: pointer; }

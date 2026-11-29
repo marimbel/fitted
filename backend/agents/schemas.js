@@ -129,3 +129,56 @@ export const styleMatchSchema = {
   },
   required: ["curated", "summary"],
 };
+
+/**
+ * Find Similar Styles -- StyleReader step: what each liked item IS, in
+ * words a shopping search understands (agents/similarStyles.js).
+ */
+export const likedItemProfileSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    items: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          index: { type: SchemaType.INTEGER },
+          itemType: { type: SchemaType.STRING },
+          colors: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+          materials: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+          silhouette: { type: SchemaType.STRING },
+          styleWords: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+          gender: { type: SchemaType.STRING, enum: ["women", "men", "unisex"] },
+          searchQuery: { type: SchemaType.STRING },
+        },
+        required: ["index", "itemType", "colors", "silhouette", "styleWords", "gender", "searchQuery"],
+      },
+    },
+  },
+  required: ["items"],
+};
+
+/**
+ * Find Similar Styles -- Ranker step: which real products match which
+ * liked item, how closely (1-10) and why.
+ */
+export const similarRankingSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    matches: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          forItem: { type: SchemaType.INTEGER },
+          candidateId: { type: SchemaType.STRING },
+          score: { type: SchemaType.INTEGER },
+          reason: { type: SchemaType.STRING },
+        },
+        required: ["forItem", "candidateId", "score", "reason"],
+      },
+    },
+    summary: { type: SchemaType.STRING },
+  },
+  required: ["matches", "summary"],
+};

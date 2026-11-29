@@ -53,6 +53,7 @@ SEASON_SOURCE = "inspiration"
 OUTPUT_DIR = "frontend/public/images/inspiration"
 MANIFEST_PATH = "frontend/public/js/inspirationPhotos.js"
 MAX_SIZE = (600, 800)
+CUTOUT_DIR = "inspiration_cutouts"  # filled by scripts/remove_backgrounds.py
 
 # Whole-outfit photos from the LookBuilder examples, added to these pages
 # as an extra "Outfits" section.
@@ -128,12 +129,17 @@ class Publisher:
             file_name = f"{slug(category)}-{gender.lower()}-{base}-{digest[:6]}.jpg"
             out_path = os.path.join(out_dir, file_name)
 
+        # A background-removed version from scripts/remove_backgrounds.py
+        # (person/product on cream) replaces the original when it exists.
+        cutout = os.path.join(CUTOUT_DIR, digest + ".jpg")
+        image_source = cutout if os.path.exists(cutout) else path
+
         # Already resized on an earlier run and the source hasn't changed
         # since? Skip the slow decode/resize -- re-runs only do new photos.
-        up_to_date = os.path.exists(out_path) and os.path.getmtime(out_path) >= os.path.getmtime(path)
+        up_to_date = os.path.exists(out_path) and os.path.getmtime(out_path) >= os.path.getmtime(image_source)
         if not up_to_date:
             try:
-                image = Image.open(path)
+                image = Image.open(image_source)
                 image.load()
             except Exception:
                 return

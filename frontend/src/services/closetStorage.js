@@ -51,3 +51,19 @@ export function readInspirationItems() {
   const items = readJson(ITEMS_KEY, {});
   return items && typeof items === "object" ? Object.values(items) : [];
 }
+
+/**
+ * Save (or forget) the details of an item that isn't in the app's own
+ * catalogs -- an Inspiration photo or a product Find Similar Styles found
+ * online -- so My Looks can still show it. The saved/unsaved state itself
+ * is `favoriteIds` (App.jsx).
+ */
+export function saveExternalItem(item) {
+  const items = readJson(ITEMS_KEY, {});
+  items[item.id] = item;
+  try {
+    window.localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+  } catch {
+    // storage full or blocked
+  }
+}
