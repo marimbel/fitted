@@ -113,14 +113,6 @@ const categoryData = {
     img: "/images/inspiration/edgy.jpg",
     alt: "Leather jacket with a plaid shirt tied at the waist, street style",
   },
-  "business-casual": {
-    kind: "Style",
-    title: "Business Casual",
-    meta: "Archetype",
-    desc: "Polished enough for the office, relaxed enough for after.",
-    img: "/images/inspiration/business-casual/outfits-women-bcw1.jpg",
-    alt: "Business casual outfit",
-  },
 };
 
 document.addEventListener("DOMContentLoaded", renderFromUrl);
@@ -299,8 +291,22 @@ function renderGallery(pageTitle, page) {
       if (photos.length) {
         const sectionGrid = document.createElement("div");
         sectionGrid.className = "detail-grid insp-grid";
-        photos.forEach((photo) => sectionGrid.appendChild(makeTile(pageTitle, photo)));
         section.appendChild(sectionGrid);
+        // Long sections start as a preview (two rows on a laptop) with a
+        // "Show all" button, so a page with 900 photos stays browsable.
+        const preview = photos.slice(0, PREVIEW_COUNT);
+        preview.forEach((photo) => sectionGrid.appendChild(makeTile(pageTitle, photo)));
+        if (photos.length > PREVIEW_COUNT) {
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "insp-show-more";
+          more.textContent = "Show all " + photos.length + " " + category.toLowerCase();
+          more.addEventListener("click", () => {
+            photos.slice(PREVIEW_COUNT).forEach((photo) => sectionGrid.appendChild(makeTile(pageTitle, photo)));
+            more.remove();
+          });
+          section.appendChild(more);
+        }
       } else {
         const empty = document.createElement("p");
         empty.className = "insp-empty";
@@ -317,47 +323,57 @@ function renderGallery(pageTitle, page) {
   }
 }
 
+const PREVIEW_COUNT = 14; // photos shown per section before "Show all"
+
 /**
- * One small item tile: a <button> (so it works with keyboard and screen
- * readers) showing the photo, its estimated price, and a heart badge if
- * the item is already in My Closet. Clicking opens the item pop-up.
+ * One small item tile: the photo (a <button> that opens the pop-up) plus
+ * a heart <button> in its corner that adds/removes the item from My
+ * Closet directly. They're siblings inside a wrapper because a button
+ * can't contain another button.
  */
 function makeTile(pageTitle, photo) {
+  const wrap = document.createElement("div");
+  wrap.className = "insp-tile-wrap";
+  wrap.dataset.itemId = photo.id;
+
   const tile = document.createElement("button");
   tile.type = "button";
   tile.className = "insp-tile img-zoom";
-  tile.dataset.itemId = photo.id;
-  tile.setAttribute("aria-label", photo.name + (photo.price ? ", estimated $" + photo.price : "") + " -- open details");
-
+  tile.setAttribute("aria-label", photo.name + " -- open details");
   const img = document.createElement("img");
   img.src = photo.src;
   img.alt = "";
-  img.loading = "lazy"; // 100+ photos: only download what scrolls into view
+  img.loading = "lazy"; // only download what scrolls into view
   tile.appendChild(img);
-
-  if (photo.price) {
-    const price = document.createElement("span");
-    price.className = "insp-tile-price";
-    price.textContent = "$" + photo.price;
-    tile.appendChild(price);
-  }
-  updateTileSavedBadge(tile, isInCloset(photo.id));
-
   tile.addEventListener("click", () => openItemModal(pageTitle, photo));
-  return tile;
+
+  const heart = document.createElement("button");
+  heart.type = "button";
+  heart.className = "insp-heart";
+  heart.addEventListener("click", () => {
+    const saved = toggleCloset(photo, pageTitle);
+    syncSavedState(photo.id, saved);
+  });
+
+  wrap.appendChild(tile);
+  wrap.appendChild(heart);
+  renderHeart(heart, isInCloset(photo.id));
+  return wrap;
 }
 
-function updateTileSavedBadge(tile, saved) {
-  let badge = tile.querySelector(".insp-tile-saved");
-  if (saved && !badge) {
-    badge = document.createElement("span");
-    badge.className = "insp-tile-saved";
-    badge.setAttribute("aria-hidden", "true");
-    badge.textContent = "\u2665";
-    tile.appendChild(badge);
-  } else if (!saved && badge) {
-    badge.remove();
-  }
+function renderHeart(heart, saved) {
+  heart.classList.toggle("is-active", saved);
+  heart.innerHTML = saved ? "&#9829;" : "&#9825;"; // filled vs outline
+  heart.setAttribute("aria-pressed", saved ? "true" : "false");
+  heart.setAttribute("aria-label", saved ? "Remove from My Closet" : "Add to My Closet");
+}
+
+/** Update every heart for this item (tile + pop-up) after a change. */
+function syncSavedState(itemId, saved) {
+  document
+    .querySelectorAll('.insp-tile-wrap[data-item-id="' + itemId + '"] .insp-heart')
+    .forEach((heart) => renderHeart(heart, saved));
+  if (modalItem && modalItem.photo.id === itemId) renderModalSavedState(saved);
 }
 
 /* ------------------------------------------------------------------ */
@@ -458,10 +474,7 @@ function renderModalSavedState(saved) {
 function handleModalToggle() {
   if (!modalItem) return;
   const saved = toggleCloset(modalItem.photo, modalItem.pageTitle);
-  renderModalSavedState(saved);
-  document
-    .querySelectorAll('.insp-tile[data-item-id="' + modalItem.photo.id + '"]')
-    .forEach((tile) => updateTileSavedBadge(tile, saved));
+  syncSavedState(modalItem.photo.id, saved);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

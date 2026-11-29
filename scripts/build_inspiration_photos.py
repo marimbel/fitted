@@ -55,9 +55,9 @@ MANIFEST_PATH = "frontend/public/js/inspirationPhotos.js"
 MAX_SIZE = (600, 800)
 
 # Whole-outfit photos from the LookBuilder examples, added to these pages
-# as an extra "Outfits" section (Business Casual is only made of these).
+# as an extra "Outfits" section.
 OUTFIT_PAGES = {
-    "business-casual": ("Business Casual", ["LookAgentBuilder/business_casual"]),
+    "tailored": ("Tailored", ["LookAgentBuilder/business_casual"]),  # business casual lives on Tailored
     "streetwear": ("Streetwear", ["LookAgentBuilder/streetwear"]),
 }
 OUTFIT_CATEGORY = "Outfits"
@@ -152,6 +152,9 @@ class Publisher:
         }
         if source and source.get("page_url"):
             photo["source"] = source["page_url"]
+        # Sort key only (not written out): hand-picked photos first, then
+        # web photos in the search engine's relevance order.
+        photo["_rank"] = source["rank"] if source and "rank" in source else -1
         page["photos"].append(photo)
 
 
@@ -161,7 +164,7 @@ def walk_files(top):
         sources = {}
         if "_sources.json" in files:
             with open(os.path.join(root, "_sources.json")) as f:
-                sources = {entry.get("file"): entry for entry in json.load(f)}
+                sources = {entry.get("file"): dict(entry, rank=i) for i, entry in enumerate(json.load(f))}
         for name in sorted(files):
             if not name.startswith((".", "_")):
                 yield root, os.path.join(root, name), sources.get(name)
@@ -221,6 +224,24 @@ def remove_stale(pub):
     return not_removed
 
 
+def order_photos(page):
+    """Section by section (in the config's order): hand-picked photos first,
+    then by search relevance, alternating Women / Men / Unisex so a
+    section's first row shows a mix rather than one gender."""
+    ordered = []
+    for category in page["categories"]:
+        by_gender = {}
+        for photo in sorted((p for p in page["photos"] if p["category"] == category),
+                            key=lambda p: (p["_rank"], p["src"])):
+            by_gender.setdefault(photo["gender"], []).append(photo)
+        queues = [by_gender[g] for g in ("Women", "Men", "Unisex") if g in by_gender]
+        while any(queues):
+            for queue in queues:
+                if queue:
+                    ordered.append(queue.pop(0))
+    return [{k: v for k, v in p.items() if not k.startswith("_")} for p in ordered]
+
+
 def write_manifest(pub):
     lines = [
         "/**",
@@ -236,8 +257,7 @@ def write_manifest(pub):
     ]
     for page_slug in sorted(pub.pages):
         page = pub.pages[page_slug]
-        order = {c: i for i, c in enumerate(page["categories"])}
-        photos = sorted(page["photos"], key=lambda p: (order[p["category"]], p["gender"] != "Women", p["src"]))
+        photos = order_photos(page)
         lines.append(f"  {json.dumps(page_slug)}: {{")
         lines.append(f"    title: {json.dumps(page['title'])},")
         lines.append(f"    categories: {json.dumps(page['categories'])},")
