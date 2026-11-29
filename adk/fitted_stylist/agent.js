@@ -45,7 +45,9 @@ import {
 import { PRODUCTS } from "../../backend/data/products.js";
 import { checkLookRules } from "../../backend/agents/lookRules.js";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// Same default as the Express backend (backend/services/geminiService.js).
+// Override with GEMINI_MODEL in fitted_stylist/.env.
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_ROUNDS = 3;
 
 // Small helper: read a value from session state inside an instruction.
@@ -226,6 +228,23 @@ const criticPanel = new ParallelAgent({
 class JudgeAgent extends BaseAgent {
   async *runAsyncImpl(ctx) {
     const state = ctx.session.state;
+    const round = (state.rounds || 0) + 1;
+    const say = (text, stateDelta, escalate) =>
+      createEvent({
+        invocationId: ctx.invocationId,
+        author: this.name,
+        branch: ctx.branch,
+        content: { role: "model", parts: [{ text }] },
+        actions: { stateDelta: { ...stateDelta, rounds: round }, escalate },
+      });
+
+    // If LookBuilder produced nothing (e.g. the model call failed), there
+    // is nothing to judge -- stop the loop instead of retrying blindly.
+    if (!state.looks?.looks?.length) {
+      yield say(`Judge, round ${round}: stopped -- LookBuilder returned no looks (check the error above).`, {}, true);
+      return;
+    }
+
     const critiques = ["color_critique", "occasion_critique", "style_fit_critique"]
       .map((key) => state[key])
       .filter(Boolean);
@@ -242,24 +261,22 @@ class JudgeAgent extends BaseAgent {
     });
 
     const anyRuleFailed = ruleCheck.some((check) => !check.passed);
-    const allCriticsPass = critiques.length > 0 && critiques.every((c) => c.verdict === "pass");
+    const missingCritics = 3 - critiques.length;
+    if (missingCritics > 0) {
+      issues.push({ lookIndex: -1, rule: "critic", problem: `${missingCritics} critic(s) returned no review`, fix: "Retry." });
+    }
+    const allCriticsPass = critiques.length === 3 && critiques.every((c) => c.verdict === "pass");
     const verdict = allCriticsPass && !anyRuleFailed ? "pass" : "revise";
-    const round = (state.rounds || 0) + 1;
     const critique = { verdict, issues, round };
 
-    yield createEvent({
-      invocationId: ctx.invocationId,
-      author: this.name,
-      branch: ctx.branch,
-      content: {
-        role: "model",
-        parts: [{ text: `Judge, round ${round}: ${verdict.toUpperCase()} (${issues.length} issue(s)${anyRuleFailed ? ", a hard rule failed" : ""}).` }],
-      },
-      actions: {
-        stateDelta: { critique, rounds: round },
-        escalate: verdict === "pass", // stops the LoopAgent
-      },
-    });
+    const notes = [];
+    if (anyRuleFailed) notes.push("a hard rule failed");
+    if (missingCritics > 0) notes.push(`${missingCritics} critic(s) failed`);
+    yield say(
+      `Judge, round ${round}: ${verdict.toUpperCase()} (${issues.length} issue(s)${notes.length ? ", " + notes.join(", ") : ""}).`,
+      { critique },
+      verdict === "pass" // escalate = stop the LoopAgent
+    );
   }
 }
 
@@ -268,11 +285,23 @@ const judge = new JudgeAgent({
   description: "Code-only judge: merges the critics and enforces the hard rules.",
 });
 
+// before-agent callback: each new message starts a fresh run, so clear
+// the previous run's looks, critiques and round counter (they live in the
+// session's state, which is kept between messages in the same session).
+function startFreshRun(context) {
+  ["looks", "critique", "rule_check", "color_critique", "occasion_critique", "style_fit_critique"].forEach((key) =>
+    context.state.set(key, null)
+  );
+  context.state.set("rounds", 0);
+  return undefined;
+}
+
 const buildCritiqueLoop = new LoopAgent({
   name: "BuildCritiqueLoop",
   description: "LookBuilder drafts, critics review, Judge decides. Up to 3 rounds.",
   subAgents: [lookBuilder, criticPanel, judge],
   maxIterations: MAX_ROUNDS,
+  beforeAgentCallback: startFreshRun,
 });
 
 // ---------------------------------------------------------------------------
