@@ -165,8 +165,8 @@
 }
 
 /* ---- Shop by Style ---- */
-/* Flex instead of grid so an uneven last row (7 styles = 4 + 3) is
-   centered rather than left-aligned with a gap. */
+/* Flex instead of grid so an uneven last row is centered rather than
+   left-aligned with a gap. 9 styles = 3 even rows of 3. */
 .style-grid {
   display: flex;
   flex-wrap: wrap;
@@ -175,7 +175,7 @@
 }
 
 .style-grid .style-card {
-  flex: 0 0 calc((100% - 3 * var(--space-sm)) / 4);
+  flex: 0 0 calc((100% - 2 * var(--space-sm)) / 3);
 }
 
 .style-card .photo-tile {

@@ -25,8 +25,8 @@ export const STYLE_ARCHETYPES = [
     img: "/images/inspiration/quiet-luxury.jpg",
   },
   {
-    slug: "coastal-minimalism",
-    title: "Coastal Minimalism",
+    slug: "coastal",
+    title: "Coastal",
     desc: "Linen, soft neutrals, and clothing that moves like it's already on vacation.",
     img: "/images/inspiration/coastal-minimalism.webp",
   },

@@ -50,17 +50,17 @@ const categoryData = {
     alt: "Couple in dark tailored coats and snakeskin over-the-knee boots on a city street",
   },
   "quiet-luxury": {
-    kind: "Runway Edit",
+    kind: "Style",
     title: "Quiet Luxury",
-    meta: "Fall / Winter 2026",
+    meta: "Archetype",
     desc: "Minimal, classic looks and expensive-looking basics: clean lines, quiet colors and timeless pieces that don't chase a trend. Nothing here is shouting for attention, and that's the point.",
     img: "/images/inspiration/quiet-luxury.jpg",
     alt: "Tweed blazer, knit tie and tailored trousers, quiet luxury menswear styling",
   },
-  "coastal-minimalism": {
-    kind: "Runway Edit",
-    title: "Coastal Minimalism",
-    meta: "Resort",
+  coastal: {
+    kind: "Style",
+    title: "Coastal",
+    meta: "Archetype",
     desc: "Linen, soft neutrals, and clothing that moves like it's already on vacation.",
     img: "/images/inspiration/coastal-minimalism.webp",
     alt: "White linen set on a beach at the shoreline",
