@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { BaseLlm, LLMRegistry, InMemoryRunner } from "@google/adk";
 
 const calls = [];
+let failLookBuilder = false;
 
 class FakeGemini extends BaseLlm {
   static supportedModels = [/^fake-gemini/];
@@ -30,6 +31,8 @@ class FakeGemini extends BaseLlm {
       } else {
         yield reply("Strategy: neutral basics. Shortlist: p01, p07, p08, p09.");
       }
+    } else if (agent === "LookBuilder" && failLookBuilder) {
+      throw new Error("404 model not found");
     } else if (agent === "LookBuilder") {
       const round = calls.filter((c) => c === "LookBuilder").length;
       // Round 1: overcoat look is $248 + $38 + $96 = $382, over the $250 budget.
@@ -73,4 +76,40 @@ test("ADK pipeline: rule failure forces a second round, then the loop exits on p
   assert.equal(calls.filter((c) => c === "Planner").length, 2, "Planner called a tool, then answered");
   assert.ok(authors.includes("Judge") && authors.includes("Presenter"));
   assert.ok(String(final.state.plan).includes("Shortlist"), "Planner answered after its tool call");
+});
+
+async function runOnce(runner, sessionId, text) {
+  const texts = [];
+  for await (const event of runner.runAsync({ userId: "u1", sessionId, newMessage: { role: "user", parts: [{ text }] } })) {
+    if (event.author === "Judge") texts.push(event.content?.parts?.[0]?.text || "");
+  }
+  return texts;
+}
+
+test("a second message in the same session starts a fresh run (rounds reset)", async () => {
+  const { rootAgent } = await import("../fitted_stylist/agent.js");
+  const runner = new InMemoryRunner({ agent: rootAgent, appName: "fitted" });
+  const session = await runner.sessionService.createSession({ appName: "fitted", userId: "u1" });
+  await runOnce(runner, session.id, "first request");
+  const judgeTexts = await runOnce(runner, session.id, "second request"); // fake LookBuilder now passes at once
+  const final = await runner.sessionService.getSession({ appName: "fitted", userId: "u1", sessionId: session.id });
+  assert.equal(final.state.rounds, 1);
+  assert.match(judgeTexts[0], /round 1: PASS/);
+});
+
+test("if LookBuilder fails, the Judge stops the loop instead of retrying", async () => {
+  const { rootAgent } = await import("../fitted_stylist/agent.js");
+  const runner = new InMemoryRunner({ agent: rootAgent, appName: "fitted" });
+  const session = await runner.sessionService.createSession({ appName: "fitted", userId: "u1" });
+  failLookBuilder = true;
+  let judgeTexts = [];
+  try {
+    judgeTexts = await runOnce(runner, session.id, "request");
+  } catch {
+    // Some ADK versions surface the model error by throwing; that also ends the run.
+  } finally {
+    failLookBuilder = false;
+  }
+  assert.ok(judgeTexts.length <= 1, "at most one Judge event, no endless retries");
+  if (judgeTexts.length) assert.match(judgeTexts[0], /stopped/);
 });
