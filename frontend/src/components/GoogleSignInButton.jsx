@@ -1,23 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * GoogleSignInButton.jsx
  *
  * Shows a Fitted-styled "Sign in with Google" button. Clicking it pops
  * open a small modal with Google's own official sign-in button inside
- * (mounted into `buttonRef` by useGoogleAuth.js) -- Google's button is
+ * (drawn into this component's own ref by useGoogleAuth.js) -- Google's button is
  * what actually starts the sign-in flow (it opens its own OAuth popup
  * when clicked), this component just keeps it out of the page's normal
  * flow until the user asks for it, instead of a wide embedded Google
  * widget sitting inline in the layout.
  *
- * The modal's backdrop (`.google-auth-modal-backdrop`) is always in the
- * DOM -- only hidden/shown with a CSS class -- rather than conditionally
- * rendered with `{isOpen && ...}`. That matters here: useGoogleAuth.js
- * calls `google.accounts.id.renderButton(buttonRef.current, ...)` once,
- * on mount. If the div holding `buttonRef` didn't exist in the DOM yet
- * the first time that runs (because the modal was still closed), the
- * button would never get rendered at all.
+ * Each instance keeps its OWN ref and asks useGoogleAuth to draw
+ * Google's button into it every time the modal opens (and Google's
+ * script is ready). Drawing on open -- instead of once on page load --
+ * means the button is never drawn into a hidden (display:none) box, and
+ * it works on every page that has a sign-in button.
  *
  * Once signed in (and once Photos access is granted/declined), the
  * same panel instead shows who's signed in and a sign-out button.
@@ -26,8 +24,15 @@ import { useEffect, useState } from "react";
  *   auth - the whole object returned by useGoogleAuth()
  */
 export default function GoogleSignInButton({ auth }) {
-  const { buttonRef, isSignedIn, profile, accessToken, requestPhotosAccess, signOut } = auth;
+  const { googleStatus, renderGoogleButton, isSignedIn, profile, accessToken, requestPhotosAccess, signOut } = auth;
   const [isOpen, setIsOpen] = useState(false);
+  const googleButtonRef = useRef(null);
+
+  // Draw Google's button whenever the modal opens (or Google's script
+  // finishes loading while it is already open).
+  useEffect(() => {
+    if (isOpen) renderGoogleButton(googleButtonRef.current);
+  }, [isOpen, renderGoogleButton]);
 
   // Close the modal automatically once sign-in actually succeeds, so
   // the user doesn't have to dismiss it themselves after choosing an
@@ -59,7 +64,16 @@ export default function GoogleSignInButton({ auth }) {
                 ×
               </button>
               <p className="google-auth-modal-title">Sign in to Fitted</p>
-              <div ref={buttonRef}></div>
+              <div ref={googleButtonRef} className="google-auth-button-slot"></div>
+              {googleStatus === "loading" && <p className="google-auth-modal-note">Loading Google sign-in…</p>}
+              {googleStatus === "failed" && (
+                <p className="google-auth-modal-note">
+                  Google sign-in couldn't load. Turn off ad or tracker blockers for this site, then reload.
+                </p>
+              )}
+              {googleStatus === "no-client-id" && (
+                <p className="google-auth-modal-note">Google sign-in isn't configured for this build.</p>
+              )}
             </div>
           </div>
         </>

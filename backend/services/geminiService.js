@@ -73,6 +73,30 @@ export async function generateStructured(parts, schema, meta = {}) {
 }
 
 /**
+ * A short, safe description of one Gemini call -- what was sent (input
+ * types and sizes, prompt, schema), which model answered, how long it
+ * took and where the result was saved. Returned to the browser as
+ * `geminiCall` so the UI can show "how this used the Gemini API"
+ * (the raw image/audio bytes are NOT included, only their size).
+ */
+function describeGeminiCall({ label, parts, schemaName, durationMs, firestorePath }) {
+  return {
+    api: "Gemini API · models.generateContent",
+    model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    label,
+    inputs: parts.map((part) =>
+      part.inlineData
+        ? { type: part.inlineData.mimeType, sizeKb: Math.round((part.inlineData.data.length * 3) / 4 / 1024) }
+        : { type: "text/prompt", text: part.text }
+    ),
+    responseMimeType: "application/json",
+    responseSchema: schemaName,
+    durationMs,
+    firestorePath: firestorePath || null,
+  };
+}
+
+/**
  * Analyzes a single uploaded/picked outfit photo and returns a
  * structured description (garment types, colors, formality, etc.) that
  * the ADK agents will later use as part of the user's "Style DNA".
@@ -88,18 +112,24 @@ export async function analyzeOutfitPhoto(uid, imageBase64, mimeType = "image/jpe
     "(e.g. 'minimalist', 'streetwear', 'preppy'), and any notes useful for " +
     "recommending future outfits in a similar style.";
 
-  const analysis = await generateStructured(
-    [{ inlineData: { data: imageBase64, mimeType } }, { text: prompt }],
-    photoAnalysisSchema,
-    { label: "PhotoAnalysis", uid }
-  );
+  const parts = [{ inlineData: { data: imageBase64, mimeType } }, { text: prompt }];
+  const startedAt = Date.now();
+  const analysis = await generateStructured(parts, photoAnalysisSchema, { label: "PhotoAnalysis", uid });
+  const durationMs = Date.now() - startedAt;
 
   const docRef = await db.collection(`users/${uid}/photoAnalyses`).add({
     ...analysis,
     analyzedAt: new Date().toISOString(),
   });
 
-  return { id: docRef.id, ...analysis };
+  const geminiCall = describeGeminiCall({
+    label: "PhotoAnalysis",
+    parts,
+    schemaName: "photoAnalysisSchema",
+    durationMs,
+    firestorePath: `users/${uid}/photoAnalyses/${docRef.id}`,
+  });
+  return { id: docRef.id, ...analysis, geminiCall };
 }
 
 /**
@@ -119,21 +149,26 @@ export async function parseVoiceRequest(uid, audioBase64, mimeType = "audio/webm
     "be on a 1-5 scale, and the weather/season they mentioned (empty " +
     "string if not mentioned).";
 
-  const styleRequest = await generateStructured(
-    [{ inlineData: { data: audioBase64, mimeType } }, { text: prompt }],
-    styleRequestSchema,
-    { label: "VoiceParsing", uid, thinkingLevel: "low" }
-  );
+  const parts = [{ inlineData: { data: audioBase64, mimeType } }, { text: prompt }];
+  const startedAt = Date.now();
+  const styleRequest = await generateStructured(parts, styleRequestSchema, {
+    label: "VoiceParsing",
+    uid,
+    thinkingLevel: "low",
+  });
+  const durationMs = Date.now() - startedAt;
+  const describe = (firestorePath) =>
+    describeGeminiCall({ label: "VoiceParsing", parts, schemaName: "styleRequestSchema", durationMs, firestorePath });
 
   // Local tests have no signed-in account, so return the result without saving it to Firestore.
-  if (uid === "local-dev") return styleRequest;
+  if (uid === "local-dev") return { ...styleRequest, geminiCall: describe(null) };
 
   const docRef = await db.collection(`users/${uid}/styleRequests`).add({
     ...styleRequest,
     parsedAt: new Date().toISOString(),
   });
 
-  return { id: docRef.id, ...styleRequest };
+  return { id: docRef.id, ...styleRequest, geminiCall: describe(`users/${uid}/styleRequests/${docRef.id}`) };
 }
 
 /**

@@ -21,3 +21,5 @@ __pycache__/
 /cutout_upload/
 /cutout_upload.zip
 /inspiration_cutouts.zip
+/adk/node_modules/
+/adk/**/.env
