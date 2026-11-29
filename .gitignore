@@ -14,3 +14,6 @@ fitted.wiki/
 /LookAgentBuilder/
 /inspiration/
 /_to_delete/
+
+# Python bytecode caches
+__pycache__/

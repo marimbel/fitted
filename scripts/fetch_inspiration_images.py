@@ -34,7 +34,11 @@ limit just continues where it stopped.
 Examples (run from the repo root):
     python3 scripts/fetch_inspiration_images.py --dry-run
     python3 scripts/fetch_inspiration_images.py --groups "Quiet Luxury" Streetwear
-    BRAVE_API_KEY=xxxx python3 scripts/fetch_inspiration_images.py --per-folder 10
+    BRAVE_API_KEY=xxxx python3 scripts/fetch_inspiration_images.py --per-folder 40
+
+Searches look like "Bohemian style dresses for women" -- the wording is
+query_template in inspiration_groups.json. Groups with "fetch": false
+(the seasons) are only searched if you name them with --groups.
 
 Requires Pillow and certifi (pip install Pillow certifi); everything else
 is built in. certifi supplies HTTPS certificates, which python.org's macOS
@@ -117,7 +121,9 @@ def get_json(url, headers=None):
 #   {"image_url", "page_url", "title", "creator", "license", "width", "height"}
 # --------------------------------------------------------------------------
 
-def search_brave(query, count, api_key):
+def search_brave(query, count, api_key, page=1):
+    if page > 1:
+        return []  # one request already returns up to 100 results
     params = urllib.parse.urlencode({"q": query, "count": min(max(count, 20), 100), "safesearch": "strict"})
     data = get_json(f"{BRAVE_URL}?{params}", {"Accept": "application/json", "X-Subscription-Token": api_key})
     candidates = []
@@ -138,8 +144,10 @@ def search_brave(query, count, api_key):
     return candidates
 
 
-def search_openverse(query, count):
-    params = urllib.parse.urlencode({"q": query, "page_size": min(max(count, 10), 20), "mature": "false"})
+def search_openverse(query, count, page=1):
+    # Anonymous Openverse requests return at most 20 results per page, so
+    # the main loop asks for further pages until a folder is full.
+    params = urllib.parse.urlencode({"q": query, "page_size": 20, "page": page, "mature": "false"})
     data = get_json(f"{OPENVERSE_URL}?{params}")
     candidates = []
     for result in data.get("results", []):
@@ -248,23 +256,37 @@ def download_image(candidate):
 # --------------------------------------------------------------------------
 
 def build_jobs(config, only_groups):
+    """One job per group / item type / gender, e.g.
+    ("Bohemian", "Dresses", "Women", "Bohemian style dresses for women")."""
     women_only = set(config.get("women_only", []))
+    men_words = config.get("men_item_words", {})
+    template = config.get("query_template", "{style} style {item} for {gender}")
     wanted = {g.lower() for g in only_groups} if only_groups else None
     for group in config["groups"]:
-        if wanted and group["title"].lower() not in wanted and group["folder"].lower() not in wanted:
+        named = wanted and (group["title"].lower() in wanted or group["folder"].lower() in wanted)
+        if wanted and not named:
             continue
+        if not group.get("fetch", True) and not named:
+            continue  # e.g. the seasons: hand-picked photos only
         for category in group["categories"]:
             genders = ["Women"] if category in women_only else ["Women", "Men"]
             for gender in genders:
-                word = "women's" if gender == "Women" else "men's"
-                query = f"{group['query']} {word} {category.lower().replace('&', 'and')} fashion"
+                item = category
+                if gender == "Men":
+                    item = men_words.get(category, category)
+                query = template.format(
+                    style=group.get("query", group["title"]),
+                    item=item.lower().replace("&", "and"),
+                    gender=gender.lower(),
+                )
                 yield group, category, gender, query
 
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch web photos into the Inspiration folders.")
     parser.add_argument("--provider", choices=["auto", "brave", "openverse"], default="auto")
-    parser.add_argument("--per-folder", type=int, default=8, help="photos wanted per group/item type/gender (default 8)")
+    parser.add_argument("--per-folder", type=int, default=30, help="photos wanted per group/item type/gender (default 30)")
+    parser.add_argument("--max-pages", type=int, default=6, help="result pages to try per folder before moving on (default 6)")
     parser.add_argument("--groups", nargs="*", help="only these groups, e.g. --groups Fall \"Quiet Luxury\"")
     parser.add_argument("--dry-run", action="store_true", help="show what would be searched, download nothing")
     parser.add_argument("--delay", type=float, default=1.1, help="seconds between searches (Brave free plan: 1/sec)")
@@ -302,49 +324,60 @@ def main():
 
         sources = load_sources(folder)
 
-        try:
-            if provider == "brave":
-                candidates = search_brave(query, need * 3, api_key)
-            else:
-                candidates = search_openverse(query, need * 3)
-        except RateLimited:
-            print(f"\nThe {provider} API is rate-limiting us. Saved so far is kept -- re-run later to continue.")
-            break
-        except Exception as err:
-            if "CERTIFICATE_VERIFY_FAILED" in str(err):
-                sys.exit(
-                    "\nHTTPS certificates aren't set up for this Python. Fix it with:\n"
-                    "    python3 -m pip install certifi\n"
-                    "then run this script again."
-                )
-            print(f"  {label}: search failed ({err}); skipping")
-            continue
-        totals["searched"] += 1
-
         saved = 0
-        for candidate in candidates:
+        stopped = False
+        for page in range(1, args.max_pages + 1):
+            try:
+                if provider == "brave":
+                    candidates = search_brave(query, need * 3, api_key, page)
+                else:
+                    candidates = search_openverse(query, need * 3, page)
+            except RateLimited:
+                stopped = True
+                break
+            except Exception as err:
+                if "CERTIFICATE_VERIFY_FAILED" in str(err):
+                    sys.exit(
+                        "\nHTTPS certificates aren't set up for this Python. Fix it with:\n"
+                        "    python3 -m pip install certifi\n"
+                        "then run this script again."
+                    )
+                if page == 1:
+                    print(f"  {label}: search failed ({err}); skipping")
+                break  # later pages past the end can 400 -- that's fine
+            totals["searched"] += 1
+            if not candidates:
+                break
+
+            for candidate in candidates:
+                if saved >= need:
+                    break
+                if candidate["image_url"] in seen_urls:
+                    continue
+                seen_urls.add(candidate["image_url"])
+                result = download_image(candidate)
+                if not result:
+                    continue
+                body, ext = result
+                digest = hashlib.md5(body).hexdigest()
+                if digest in seen_hashes:
+                    continue
+                seen_hashes.add(digest)
+                file_name = f"web_{digest[:10]}.{ext}"
+                with open(os.path.join(folder, file_name), "wb") as f:
+                    f.write(body)
+                sources.append({"file": file_name, "provider": provider, "query": query, **candidate})
+                saved += 1
             if saved >= need:
                 break
-            if candidate["image_url"] in seen_urls:
-                continue
-            seen_urls.add(candidate["image_url"])
-            result = download_image(candidate)
-            if not result:
-                continue
-            body, ext = result
-            digest = hashlib.md5(body).hexdigest()
-            if digest in seen_hashes:
-                continue
-            seen_hashes.add(digest)
-            file_name = f"web_{digest[:10]}.{ext}"
-            with open(os.path.join(folder, file_name), "wb") as f:
-                f.write(body)
-            sources.append({"file": file_name, "provider": provider, "query": query, **candidate})
-            saved += 1
+            time.sleep(args.delay)
 
         save_sources(folder, sources)
         totals["saved"] += saved
         print(f"  {label}: saved {saved} (now {len(have) + saved})")
+        if stopped:
+            print(f"\nThe {provider} API is rate-limiting us. Saved so far is kept -- re-run later to continue.")
+            break
         time.sleep(args.delay)
 
     print(
