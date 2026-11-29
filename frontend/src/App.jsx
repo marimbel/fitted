@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem } from "./services/closetStorage.js";
+import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem, readItemsMap, writeItemsMap, readRemovedIds, clearRemovedIds } from "./services/closetStorage.js";
+import { fetchServerCloset, saveServerCloset, mergeClosets } from "./services/closetSync.js";
 import { PRODUCTS } from "./data/products.js";
 import Navbar from "./components/Navbar.jsx";
 import SpaTabs from "./components/SpaTabs.jsx";
@@ -134,6 +135,38 @@ export default function App() {
   // FittingRoomPage and MyLooksPage) avoids rendering two independent
   // "Sign in with Google" buttons with two different auth states.
   const auth = useGoogleAuth();
+
+  // My Closet in Firestore for signed-in users: on sign-in, merge the
+  // server copy with this browser's (nothing is lost either way), then
+  // save every change back -- debounced so a burst of hearts is one write.
+  const closetSyncReady = useRef(false);
+  useEffect(() => {
+    closetSyncReady.current = false;
+    if (!auth.isSignedIn || !auth.idToken) return;
+    let cancelled = false;
+    fetchServerCloset(auth.idToken)
+      .then((server) => {
+        if (cancelled) return;
+        const merged = mergeClosets({ ids: readClosetIds(), items: readItemsMap() }, server, readRemovedIds());
+        writeItemsMap(merged.items);
+        clearRemovedIds();
+        setInspirationItems(readInspirationItems());
+        setFavoriteIds(merged.ids);
+        closetSyncReady.current = true;
+      })
+      .catch(() => {}); // offline / server error: keep the local closet
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.isSignedIn, auth.idToken]);
+
+  useEffect(() => {
+    if (!auth.isSignedIn || !auth.idToken || !closetSyncReady.current) return;
+    const timer = setTimeout(() => {
+      saveServerCloset(auth.idToken, { ids: favoriteIds, items: readItemsMap() }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [favoriteIds, inspirationItems, auth.isSignedIn, auth.idToken]);
 
   function handleToggleFavorite(product) {
     const willFavorite = !favoriteIds.includes(product.id);

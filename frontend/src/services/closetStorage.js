@@ -67,3 +67,32 @@ export function saveExternalItem(item) {
     // storage full or blocked
   }
 }
+
+/** All saved item details, keyed by id (for syncing to the server). */
+export function readItemsMap() {
+  const items = readJson(ITEMS_KEY, {});
+  return items && typeof items === "object" ? items : {};
+}
+
+/** Replace the saved item details (used after merging with the server copy). */
+export function writeItemsMap(items) {
+  try {
+    window.localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+  } catch {
+    // storage full or blocked
+  }
+}
+
+/** Ids un-hearted on the Inspiration page since the last sync. */
+export function readRemovedIds() {
+  const ids = readJson("fitted.closet.removed", []);
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function clearRemovedIds() {
+  try {
+    window.localStorage.removeItem("fitted.closet.removed");
+  } catch {
+    // ignore
+  }
+}

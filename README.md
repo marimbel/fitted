@@ -463,98 +463,116 @@ backend, and is no longer how Fitted is actually deployed.
 
 ## AI Agent Architecture
 
-Fitted's recommendation flow is built from six named agents, coordinated
-by one Orchestrator, rather than a single unlabeled Gemini call:
+Fitted's recommendation flow is a team of named agents coordinated by one
+Orchestrator (`backend/agents/orchestrator.js`), plus two independent
+agents with their own endpoints:
 
-- **Orchestrator** — the top-level agent. Decides what runs next and in
-  what order; nothing else in the backend talks to Gemini or the rule
-  checker directly.
-- **StyleAnalyst** — summarizes a user's photo analyses into a "Style
-  DNA" profile (colors, silhouettes, aesthetic, formality).
-- **LookBuilder** — proposes complete outfit looks from the product
-  catalog, using the Style DNA and the user's spoken style request.
-- **LookCritic** — reviews each look against deterministic rules (budget,
-  category completeness, avoid-words, duplicates) and its own judgment
-  (style fit, weather, occasion).
-- **Presenter** — *(planned, not yet implemented — see the TODO comment
-  in `backend/agents/orchestrator.js`)* will write a stylist note for the
-  winning look, generate a try-on preview image, and save the result.
-- **StyleScout** — *(independent of the Orchestrator above)* given a
-  reference photo, searches the product catalog by visual similarity
-  (Vertex AI multimodal embeddings, not text tags) and has Gemini curate
-  and explain the best matches. See **Visual similarity search: how
-  StyleScout works** below.
-
-### Implementation status (updated as the rework lands)
-
-| Agent | Status today | Planned upgrade |
+| Agent | Kind | What it does |
 |---|---|---|
-| Orchestrator | ✅ Implemented — hard-coded sequential + loop control flow | — |
-| StyleAnalyst | ✅ Implemented as a single structured Gemini call | Real tool-calling: `getPhotoAnalyses(uid)`, `analyzeNewPhotos(uid)` |
-| LookBuilder | ✅ Implemented as a single structured Gemini call (full catalog pasted into the prompt) | Real tool-calling: `searchCatalog(filters)`, `getProduct(id)` |
-| LookCritic | ✅ Implemented as a single structured Gemini call + a code-level rule override that always has final say | Real tool-calling: `checkBudget(look, budget)`, `checkAvoidList(look, brief)` — kept as a hybrid, since the code-level check must never become optional |
-| Presenter | ❌ Not yet implemented as an agent | The underlying rendering now exists as a real API endpoint (`POST /api/try-on`, `backend/services/virtualTryOnService.js` — Vertex AI's Virtual Try-On model), called directly by the frontend today; Presenter's planned job is deciding *when* to call it and writing a stylist note, not generating the image itself. Tools: `renderTryOn(photo, products)`, `saveLook(uid, look)` |
-| StyleScout | ✅ Implemented — deterministic visual-similarity ranking (code) + one structured Gemini call to curate | Real tool-calling: `searchByImage(embedding)`, letting the model decide when a visual search is the right move instead of it always being a separate endpoint |
+| **Memory** | code + Firestore | Before a run: recalls the user's last Style DNA and *lessons* from what critics flagged on earlier runs. After: saves the new Style DNA and updated lessons (`agents/memory.js`, `users/{uid}/agentMemory/profile`). |
+| **StyleAnalyst** | Gemini | Turns photo analyses into a Style DNA profile, refining the remembered one instead of starting over. |
+| **Planner** | Gemini + tools | Picks a strategy and **tool calls** (tool name + JSON arguments). Code runs the tools (`agents/tools.js`): `searchCatalog`, `splitBudget`, `recallMemory`. Their results become LookBuilder's shortlist and per-category price caps. |
+| **LookBuilder** | Gemini | Drafts 3 looks from the shortlist, following the Planner's strategy and the remembered lessons, and fixing every issue from the previous round. |
+| **Rule check** | code | `checkLookRules()` — budget math, real product ids, a complete outfit, the avoid list, duplicates. Never left to a model. |
+| **Critic panel** | Gemini ×3, in parallel | `ColorCritic`, `OccasionCritic` (occasion/formality/weather) and `StyleFitCritic` review the same looks at the same time (`Promise.all`), each returning `pass`/`revise` with concrete fixes. |
+| **Judge** | code | `judgeCritiques()` merges the panel (pass only if all pass, duplicate issues merged) and `applyRuleOverride()` forces `revise` if any hard rule failed — the model can never wave a rule violation through. |
+| **Presenter** | Gemini | Writes a stylist's note for each final look. |
+| **StyleScout** | embeddings + Gemini | *(own endpoint)* Ranks the catalog by visual similarity to a reference photo (Vertex AI multimodal embeddings), then Gemini curates. |
+| **Find Similar Styles** | Gemini + web tool | *(own endpoint)* StyleReader → SearchPlanner → ShoppingSearch (Google Shopping via SerpApi) → Ranker. See below. |
 
-None of the implemented agents currently use Gemini's real function-calling
-API — each is a single prompt-in/structured-JSON-out call, with the
-*orchestration* (which step runs next) and the *rule-checking*
-(`checkLookRules()`) both handled by plain application code rather than by
-the model deciding to invoke a tool. That's the gap the "planned upgrade"
-column above is closing.
+Google's ADK is a Python framework and this backend is Node/Express, so the
+same architecture is implemented directly on the Gemini API:
+`runOrchestrator()` is the top-level SequentialAgent, the critique loop a
+LoopAgent (max 3 rounds), the critic panel a ParallelAgent, the rule check a
+before-agent callback and `applyRuleOverride()` an after-agent callback.
 
-### Is each component an API endpoint or an agent tool?
+### Design rules
 
-Determined per-component, since not everything in this pipeline is (or
-should be) a callable agent tool:
+- **The model judges taste; code decides facts.** Budget arithmetic,
+  catalog validity and completeness are checked in code, and the Judge's
+  rule override always has the final say.
+- **Tools are chosen by the model and executed by code**, in the shape of
+  function calling (name + JSON args). Unknown tools or bad arguments
+  become trace entries, never crashes (`executeToolCalls`).
+- **Optional steps degrade gracefully.** If the Planner, Presenter or
+  memory is unavailable, the run continues (full catalog / no notes /
+  empty memory) and the trace says so.
+- **Everything is observable.** Every step is recorded in `result.steps`
+  and streamed live (see below).
 
-| Component | Endpoint or tool? | Why |
-|---|---|---|
-| P1 — Photo Analysis | Tool (planned) for StyleAnalyst: `analyzeNewPhotos(uid)` | StyleAnalyst should decide when a photo needs (re-)analyzing, not the frontend |
-| P2 — Photo Check | API endpoint | A synchronous UX gate right after upload, before any agent runs — nothing decides to invoke it |
-| P3 — Virtual Try-On | API endpoint today (`POST /api/try-on`) | Real Vertex AI image generation, but called directly by the Fitting Room right now, not yet behind a Presenter agent decision — see the Implementation status table above |
-| A1 — Voice Style Request | API endpoint | User-triggered, one-shot, no agent decision involved |
-| A2 — Voice Refinement | API endpoint | Parses the follow-up into structured changes that feed the *next* Orchestrator loop iteration — the loop consumes its output, it isn't called mid-reasoning |
-| StyleAnalyst | Agent | Reasons over a user's photo history to build a profile |
-| LookBuilder | Agent | Reasons over the catalog + Style DNA + request to compose looks |
-| LookCritic | Agent (hybrid) | Judges style fit beyond what code can check, but the code-level rule check runs unconditionally as a safety net regardless of whether the model also calls it as a tool |
-| Presenter | Agent | Will decide when a look is ready to present and render |
-| Orchestrator | Neither | It's the coordinator, invoked through one HTTP endpoint (`POST /api/looks/generate`) |
-| StyleScout | Agent (hybrid) | Reasons over which visually-similar candidates fit, but the similarity ranking itself is a deterministic code step, same hybrid pattern as LookCritic |
+### Step by step: one look-generation run
 
-### Step by step: how the agents interact
+1. The Fitting Room has the user's photo analyses and style request and
+   calls `POST /api/looks/generate-stream` (or the non-streaming
+   `POST /api/looks/generate`).
+2. **Memory** loads the user's history: earlier Style DNA, lessons.
+3. **StyleAnalyst** builds the Style DNA (one Gemini call).
+4. **Planner** returns a strategy plus tool calls such as
+   `searchCatalog({"category":"Tops","maxPrice":100})` and
+   `splitBudget({"budget":200,"categories":["Tops","Bottoms"]})`; code runs
+   them and builds the shortlist.
+5. Loop, up to 3 rounds: **LookBuilder** drafts 3 looks → **rule check**
+   → **Critic panel** (3 critics in parallel) → **Judge**. `pass` ends the
+   loop; `revise` sends every issue back to LookBuilder.
+6. **Presenter** adds a stylist's note to each look.
+7. **Memory** saves the Style DNA and lessons (e.g. "Past looks went over
+   budget — keep totals comfortably under it").
+8. The look set (looks, critique, plan, per-round trace, steps) is saved
+   to `users/{uid}/lookSets` and returned.
 
-1. The frontend has already gathered a signed-in user's photo analyses
-   (via Google Photos or local upload + Gemini) and a parsed voice style
-   request, and calls `POST /api/looks/generate`.
-2. The **Orchestrator** calls **StyleAnalyst** once with the photo
-   analyses. StyleAnalyst returns a Style DNA profile (JSON matching
-   `styleDnaSchema`).
-3. The Orchestrator enters a loop, bounded at 3 iterations:
-   1. **LookBuilder** is called with the Style DNA, the style request,
-      and (after the first round) the previous round's critique. It
-      returns a set of candidate looks built from real product IDs.
-   2. Before LookCritic runs, plain code (`checkLookRules()`) checks
-      each look against budget, category completeness, avoid-words,
-      duplicates and unknown product IDs — the "before-agent callback,"
-      deterministic and model-free.
-   3. **LookCritic** is called with the Style DNA, the request, the
-      looks, and those rule-check results. It returns a critique:
-      `verdict: "pass" | "revise"` plus a list of issues.
-   4. `applyRuleOverride()` — the "after-agent callback" — forces
-      `verdict: "revise"` if any code-level rule failed, even if the
-      model said "pass." This is the one guarantee the whole pipeline is
-      built to prove: a hard rule violation can never be waved through,
-      regardless of what the model claims.
-   5. If the verdict is "pass," the loop ends early. Otherwise,
-      LookBuilder's next prompt includes every issue from the critique,
-      and the loop repeats (up to 3 rounds total).
-4. *(Planned)* **Presenter** will take the final looks and critique,
-   write a stylist note, generate a try-on preview image, and save the
-   result. Until Presenter exists, the Orchestrator saves the result
-   directly to Firestore itself.
-5. The final result — looks, critique, and a full per-iteration agent
-   trace — is returned to the frontend and rendered in the Results panel.
+### Live agent trace
+
+`POST /api/looks/generate-stream` sends Server-Sent Events while the
+Orchestrator works: `step-start`, `step` (agent, action, details, time),
+then `result`. The frontend reads them with `fetch()` + a stream reader
+(`src/services/agentStream.js`, since `EventSource` can't POST or send an
+auth header) and `AgentTracePanel.jsx` shows each agent working in real
+time, then keeps the trace as "How these looks were made".
+
+### Find Similar Styles
+
+Button next to LookBuilder in the Fitting Room (`FindSimilarModal.jsx` →
+`POST /api/similar-styles` → `backend/agents/similarStyles.js`). The user
+picks up to 4 hearted pieces; the agent:
+
+1. **StyleReader** (Gemini, multimodal) looks at each photo: item type,
+   colors, materials, silhouette, style words, gender, a shopping query.
+2. **SearchPlanner** (code) merges near-duplicate queries, adds the
+   gender word and caps the run at 4 searches.
+3. **ShoppingSearch** runs the queries on Google Shopping in parallel
+   (`services/shoppingSearchService.js`, SerpApi, 6-hour cache).
+4. **Ranker** (Gemini) scores each product 1–10 against the item it was
+   searched for and explains the match; code keeps scores ≥ 6, max 6 per
+   item, no duplicates, and only candidates from that item's own search.
+
+Results show price, store, link, the reason and a heart (saves to My
+Closet). Needs `SERPAPI_KEY` on the server; each user gets
+`FIND_SIMILAR_DAILY_LIMIT` runs per day (default 3, counted in Firestore by
+`services/usageLimits.js`).
+
+### Visual workflow
+
+```mermaid
+flowchart TD
+    FE["React Fitting Room"] -->|"POST /api/looks/generate-stream (SSE)"| MEMR["Memory: recall<br/>(code + Firestore)"]
+    MEMR --> SA["StyleAnalyst<br/>(Gemini)"]
+    SA --> PL["Planner<br/>(Gemini: strategy + tool calls)"]
+    PL <-->|"searchCatalog · splitBudget · recallMemory"| TOOLS["Tools<br/>(code)"]
+    PL -->|"shortlist + strategy"| LB
+
+    subgraph LOOP ["Loop — up to 3 rounds"]
+        LB["LookBuilder<br/>(Gemini)"] --> RULES["Rule check<br/>(code)"]
+        RULES --> PANEL["Critic panel — in parallel<br/>ColorCritic · OccasionCritic · StyleFitCritic"]
+        PANEL --> JUDGE["Judge + rule override<br/>(code, final say)"]
+        JUDGE -->|"revise: issues"| LB
+    end
+
+    JUDGE -->|"pass"| PRES["Presenter<br/>(Gemini: stylist notes)"]
+    PRES --> MEMS["Memory: save lessons"]
+    MEMS --> FS[("Firestore: lookSets + agentMemory")]
+    FS --> FE
+    FE -. "each step streamed live" .- MEMR
+```
 
 ### Visual similarity search: how StyleScout works
 
@@ -596,27 +614,6 @@ flowchart LR
     VERTEX -.->|"catalog vectors"| RANK
     RANK -->|"top 5 candidates"| SCOUT["StyleScout<br/>(Gemini call: curate + explain)"]
     SCOUT --> RESULT["Curated matches + reasons"]
-```
-
-### Visual workflow
-
-```mermaid
-flowchart TD
-    FE["React Frontend"] -->|"POST /api/looks/generate"| ORCH["Orchestrator"]
-    ORCH --> SA["StyleAnalyst<br/>(Gemini call)"]
-    SA -->|"Style DNA"| LB
-
-    subgraph LOOP ["Loop — bounded at 3 iterations"]
-        LB["LookBuilder<br/>(Gemini call)"] -->|"candidate looks"| RULES["checkLookRules()<br/>(code, before-agent callback)"]
-        RULES -->|"ruleCheck results"| LC["LookCritic<br/>(Gemini call)"]
-        LC -->|"critique: pass / revise"| OVERRIDE["applyRuleOverride()<br/>(code, after-agent callback)"]
-        OVERRIDE -->|"revise: issues fed back"| LB
-    end
-
-    OVERRIDE -->|"pass"| PRES["Presenter<br/>(planned, not yet implemented)"]
-    PRES -.->|"stylist note + try-on image"| FS[("Firestore: lookSets")]
-    OVERRIDE -. "today: saved directly, no Presenter yet" .-> FS
-    FS --> FE
 ```
 
 ### APIs and tools used to build this
@@ -678,33 +675,63 @@ flowchart TD
   serving both the built frontend and the API from one origin).
 
 
+## Inspiration photo pipeline
+
+The Inspiration pages (`frontend/inspiration.html`, plain HTML/CSS/JS) are
+filled by scripts, so adding photos never means editing code:
+
+| Step | Command | What it does |
+|---|---|---|
+| Groups & item types | `scripts/inspiration_groups.json` | The style/season pages and the item-type sections each page shows. |
+| Find photos | `python3 scripts/fetch_inspiration_images.py` | Searches "*&lt;Style&gt; style &lt;item&gt; for women/men*" (Google Images via SerpApi with `SERPAPI_KEY`, else Brave/Openverse) and files results into `inspiration/<Group>/<Item>/<Gender>_x/`, logging each source in `_sources.json`. Tops up, never overwrites. |
+| Remove backgrounds (optional) | `scripts/colab_remove_backgrounds.ipynb` (free GPU) or `python3 scripts/remove_backgrounds.py` | Person/product cut out onto Fitted's cream, 3:4. `prepare_cutout_upload.py` packs photos for Colab. |
+| Publish | `python3 scripts/build_inspiration_photos.py` | Resizes into `frontend/public/images/inspiration/`, writes `js/inspirationPhotos.js` (ids, estimated prices, sources), orders hand-picked photos first then by relevance. Re-runs only process new photos. |
+| Serve from Cloud Storage (optional) | `BUCKET=... bash scripts/upload_images_to_gcs.sh` | Moves the ~300 MB of photos out of deploys. |
+
+Hearts on Inspiration tiles save to **My Closet** (localStorage, shared with
+the React app; synced to Firestore at `users/{uid}/closet/main` for
+signed-in users via `GET/PUT /api/closet`).
+
+## Team ownership
+
+The course requires each member's contributions to be visible in the repo.
+Suggested ownership of the newest pieces — each owner should read their
+files, be able to explain them, and make the follow-up commits themselves:
+
+| Owner | Area | Files to start from |
+|---|---|---|
+| Marianna | Orchestrator, Planner + tools, architecture page | `backend/agents/orchestrator.js`, `agents/tools.js`, `frontend/architecture.html` |
+| Alexandra | Find Similar Styles | `backend/agents/similarStyles.js`, `services/shoppingSearchService.js`, `src/components/FindSimilarModal.jsx` |
+| Brent | Memory + My Closet sync | `backend/agents/memory.js`, `routes/closet.js`, `src/services/closetSync.js` |
+| Nico | Critic panel, live trace, Inspiration pipeline | `judgeCritiques` in `orchestrator.js`, `routes/looks.js` (stream), `src/components/AgentTracePanel.jsx`, `scripts/` |
+
+## Demo guide (screen recording)
+
+1. **Architecture page** — hover the diagram boxes; each explains its agent.
+2. **Inspiration** → open a style (e.g. Quiet Luxury), switch Women/Men,
+   heart 3–4 pieces, open one to show the pop-up.
+3. **Fitting Room** (signed in) → add photos and a style request →
+   **Generate looks**. The *Agents at work* panel streams Memory →
+   StyleAnalyst → Planner (tool calls visible) → LookBuilder → Critic panel
+   → Judge → Presenter. If a look fails a rule you'll see a second round.
+4. Expand **How these looks were made** and point at the Planner's tool
+   calls and the critics' verdicts; show the stylist notes on the looks.
+5. **Generate again** — the Memory step now shows a previous run and lessons.
+6. **Find Similar Styles** → pick the hearted pieces → watch the four
+   steps → show results and **How these were found**.
+7. **My Looks** — saved Inspiration pieces and found products are there.
+
 ## What's Not Yet Built
 
-Most of what Project 1's README called "future Project 2 architecture"
-is now real and described above. What's genuinely still missing:
-
-- **Presenter agent** — not yet implemented (see the TODO comment in
-  `backend/agents/orchestrator.js`). Until it exists, the Orchestrator
-  saves the final look set to Firestore directly.
-- **Real tool-calling** — StyleAnalyst, LookBuilder, and LookCritic are
-  each a single structured Gemini call today, not Gemini's function-calling
-  API. The planned tools for each are listed in the **Implementation
-  status** table above.
-- **Virtual Try-On behind a Presenter agent decision** — `POST /api/try-on`
-  now generates a real image (Vertex AI's Virtual Try-On model), but it's
-  called directly by the Fitting Room's "Try It On" button today, not yet
-  decided-and-invoked by a Presenter agent as originally planned (see the
-  Implementation status table above). Presenter's other planned job --
-  writing a stylist's note for the winning look -- is also still open.
-- **Real commerce catalog for the Fitting Room** — the standalone
-  **Shop** page now pulls live from Shopify's Mock Shop (see **APIs and
-  tools used to build this** above). `backend/data/products.js` (the
-  Fitting Room's curated catalog, which the agent pipeline validates
-  looks against) is still a static mock catalog on purpose -- the
-  pipeline's rule checks and StyleScout's precomputed embeddings
-  currently assume a small, stable, fashion-specific product set.
-- **A real vector index for StyleScout** — at 16 mock products, an
-  in-memory cosine-similarity scan (optionally warmed by
-  `npm run embed-products`) is plenty fast; a larger real catalog would
-  move the same embeddings into Vertex AI Vector Search instead of
-  comparing every vector by hand on each request.
+- **Virtual Try-On behind Presenter** — `POST /api/try-on` generates a
+  real image (Vertex AI Virtual Try-On) when the user clicks "Try It On";
+  Presenter writes notes but doesn't yet decide to render a preview.
+- **Native Gemini function calling** — the Planner returns tool calls as
+  structured JSON that code executes (same shape, fully testable); moving
+  to the API's native function-calling mode would let it see tool results
+  and call again within one turn.
+- **Real commerce catalog for the Fitting Room** — the Shop page uses
+  Shopify's Mock Shop and Find Similar Styles searches Google Shopping, but
+  LookBuilder still builds from the 16-product `backend/data/products.js`.
+- **A vector index for StyleScout** — an in-memory cosine scan is fine for
+  16 products; a real catalog would use Vertex AI Vector Search.

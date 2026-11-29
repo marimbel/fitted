@@ -54,6 +54,11 @@ OUTPUT_DIR = "frontend/public/images/inspiration"
 MANIFEST_PATH = "frontend/public/js/inspirationPhotos.js"
 MAX_SIZE = (600, 800)
 CUTOUT_DIR = "inspiration_cutouts"  # filled by scripts/remove_backgrounds.py
+# Optional: serve the photos from Cloud Storage instead of the app's own
+# server (see scripts/upload_images_to_gcs.sh). When set, e.g.
+#   INSPIRATION_IMAGE_BASE=https://storage.googleapis.com/fitted-images/inspiration
+# the manifest points every photo there.
+IMAGE_BASE = os.environ.get("INSPIRATION_IMAGE_BASE", "").rstrip("/") or "/images/inspiration"
 
 # Whole-outfit photos from the LookBuilder examples, added to these pages
 # as an extra "Outfits" section.
@@ -150,7 +155,7 @@ class Publisher:
 
         photo = {
             "id": f"insp-{page_slug}-{digest[:10]}",  # stable id for My Closet
-            "src": f"/images/inspiration/{page_slug}/{file_name}",
+            "src": f"{IMAGE_BASE}/{page_slug}/{file_name}",
             "category": category,
             "gender": gender,
             "name": f"{title} {category}",
