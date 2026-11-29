@@ -14,12 +14,16 @@ After fetching, publish them to the site with:
     python3 scripts/build_inspiration_photos.py
 
 SEARCH PROVIDERS (pick with --provider, default "auto"):
+  google     Google Images results via SerpApi (serpapi.com). Free plan:
+             250 searches/month, 50/hour. Set the SERPAPI_KEY environment
+             variable. One search per folder (~100 images to pick from).
   brave      General web image search (Brave Search API). Needs a free
              API key from https://api-dashboard.search.brave.com, set as
              the BRAVE_API_KEY environment variable.
   openverse  Openly licensed images gathered from across the web
              (Openverse API, run by WordPress). No key needed.
-  auto       brave if BRAVE_API_KEY is set, otherwise openverse.
+  auto       google if SERPAPI_KEY is set, else brave if BRAVE_API_KEY is
+             set, otherwise openverse.
 
   Images found by general web search usually belong to whoever took
   them. Every download is logged with its source page in a _sources.json
@@ -61,10 +65,15 @@ from PIL import Image
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inspiration_groups.json")
 INSPIRATION_DIR = "inspiration"
 USER_AGENT = "FittedInspirationFetcher/1.0 (CS651 student project)"
+DOWNLOAD_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)
 MIN_WIDTH = 400  # skip thumbnails and icons
 MAX_BYTES = 15 * 1024 * 1024
 
 # Base URLs can be overridden (used by the automated test with a fake server).
+SERPAPI_URL = os.environ.get("FITTED_SERPAPI_URL", "https://serpapi.com/search.json")
 BRAVE_URL = os.environ.get("FITTED_BRAVE_URL", "https://api.search.brave.com/res/v1/images/search")
 OPENVERSE_URL = os.environ.get("FITTED_OPENVERSE_URL", "https://api.openverse.org/v1/images/")
 
@@ -120,6 +129,37 @@ def get_json(url, headers=None):
 # Search providers -- each returns a list of candidate dicts:
 #   {"image_url", "page_url", "title", "creator", "license", "width", "height"}
 # --------------------------------------------------------------------------
+
+def search_serpapi(query, count, api_key, page=1):
+    """Google Images results via SerpApi (~100 images per search)."""
+    params = urllib.parse.urlencode({
+        "engine": "google_images", "q": query, "safe": "active",
+        "ijn": page - 1, "api_key": api_key,
+    })
+    data = get_json(f"{SERPAPI_URL}?{params}")
+    if data.get("error"):
+        message = data["error"]
+        if "run out of searches" in message.lower() or "hourly" in message.lower():
+            raise RateLimited(message)
+        if "no results" in message.lower():
+            return []
+        raise RuntimeError(message)
+    candidates = []
+    for result in data.get("images_results", []):
+        image_url = result.get("original") or result.get("thumbnail")
+        if not image_url:
+            continue
+        candidates.append({
+            "image_url": image_url,
+            "page_url": result.get("link", ""),
+            "title": result.get("title", ""),
+            "creator": result.get("source", ""),
+            "license": "unknown (Google Images result)",
+            "width": result.get("original_width"),
+            "height": result.get("original_height"),
+        })
+    return candidates
+
 
 def search_brave(query, count, api_key, page=1):
     if page > 1:
@@ -235,7 +275,7 @@ def download_image(candidate):
     if isinstance(width, int) and width and width < MIN_WIDTH:
         return None
     try:
-        body, content_type = http_get(candidate["image_url"], timeout=25)
+        body, content_type = http_get(candidate["image_url"], {"User-Agent": DOWNLOAD_USER_AGENT}, timeout=25)
     except Exception:
         return None
     if len(body) > MAX_BYTES or (content_type and not content_type.startswith("image/")):
@@ -284,23 +324,35 @@ def build_jobs(config, only_groups):
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch web photos into the Inspiration folders.")
-    parser.add_argument("--provider", choices=["auto", "brave", "openverse"], default="auto")
+    parser.add_argument("--provider", choices=["auto", "google", "brave", "openverse"], default="auto")
     parser.add_argument("--per-folder", type=int, default=30, help="photos wanted per group/item type/gender (default 30)")
-    parser.add_argument("--max-pages", type=int, default=6, help="result pages to try per folder before moving on (default 6)")
+    parser.add_argument("--max-pages", type=int, default=None,
+                        help="result pages to try per folder (default: 1 for google, since each page uses a search; 6 otherwise)")
     parser.add_argument("--groups", nargs="*", help="only these groups, e.g. --groups Fall \"Quiet Luxury\"")
     parser.add_argument("--dry-run", action="store_true", help="show what would be searched, download nothing")
-    parser.add_argument("--delay", type=float, default=1.1, help="seconds between searches (Brave free plan: 1/sec)")
+    parser.add_argument("--delay", type=float, default=None,
+                        help="seconds between searches (default: 73 for google to stay under SerpApi's free 50/hour, else 1.1)")
     args = parser.parse_args()
 
     with open(CONFIG_PATH) as f:
         config = json.load(f)
 
-    api_key = os.environ.get("BRAVE_API_KEY", "").strip()
+    serpapi_key = os.environ.get("SERPAPI_KEY", "").strip()
+    brave_key = os.environ.get("BRAVE_API_KEY", "").strip()
     provider = args.provider
     if provider == "auto":
-        provider = "brave" if api_key else "openverse"
-    if provider == "brave" and not api_key:
+        provider = "google" if serpapi_key else "brave" if brave_key else "openverse"
+    if provider == "google" and not serpapi_key:
+        sys.exit("--provider google needs a SERPAPI_KEY environment variable (free key: serpapi.com/users/sign_up)")
+    if provider == "brave" and not brave_key:
         sys.exit("--provider brave needs a BRAVE_API_KEY environment variable (free key: api-dashboard.search.brave.com)")
+    api_key = serpapi_key if provider == "google" else brave_key
+    if args.max_pages is None:
+        args.max_pages = 1 if provider == "google" else 6
+    if args.delay is None:
+        args.delay = 73.0 if provider == "google" else 1.1
+    if provider == "google" and not args.dry_run:
+        print("Google Images via SerpApi: one search per folder, about 73 s apart (free plan: 50/hour).")
     print(f"Provider: {provider}   photos per folder: {args.per_folder}{'   (dry run)' if args.dry_run else ''}")
 
     # Every photo and source URL already anywhere under inspiration/, so a
@@ -328,7 +380,9 @@ def main():
         stopped = False
         for page in range(1, args.max_pages + 1):
             try:
-                if provider == "brave":
+                if provider == "google":
+                    candidates = search_serpapi(query, need * 3, api_key, page)
+                elif provider == "brave":
                     candidates = search_brave(query, need * 3, api_key, page)
                 else:
                     candidates = search_openverse(query, need * 3, page)
