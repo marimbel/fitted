@@ -385,6 +385,7 @@ function syncSavedState(itemId, saved) {
 // so anything saved here shows up on the app's My Looks page.
 const CLOSET_IDS_KEY = "fitted.closet.ids";
 const CLOSET_ITEMS_KEY = "fitted.closet.items";
+const CLOSET_REMOVED_KEY = "fitted.closet.removed";
 
 function readStorage(key, fallback) {
   try {
@@ -412,11 +413,17 @@ function toggleCloset(photo, pageTitle) {
   const ids = readStorage(CLOSET_IDS_KEY, []);
   const items = readStorage(CLOSET_ITEMS_KEY, {});
   const saved = ids.includes(photo.id);
+  // Removals are remembered (fitted.closet.removed) so that, for a
+  // signed-in user, the app's sync with the server copy doesn't bring an
+  // un-hearted item back (see src/services/closetSync.js).
+  const removed = readStorage(CLOSET_REMOVED_KEY, []);
   if (saved) {
     writeStorage(CLOSET_IDS_KEY, ids.filter((id) => id !== photo.id));
+    writeStorage(CLOSET_REMOVED_KEY, removed.concat(photo.id));
     delete items[photo.id];
   } else {
     writeStorage(CLOSET_IDS_KEY, ids.concat(photo.id));
+    writeStorage(CLOSET_REMOVED_KEY, removed.filter((id) => id !== photo.id));
     // Product-shaped, so My Looks' ProductCard can show it like any other
     // item. Absolute image URL so it also works from app.html.
     items[photo.id] = {

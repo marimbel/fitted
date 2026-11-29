@@ -43,6 +43,7 @@ import styleSearchRoutes from "./routes/styleSearch.js";
 import shopRoutes from "./routes/shop.js";
 import tryOnRoutes from "./routes/tryOn.js";
 import similarStylesRoutes from "./routes/similarStyles.js";
+import closetRoutes from "./routes/closet.js";
 import { apiLimiter } from "./middleware/rateLimiters.js";
 
 // ESM doesn't have __dirname built in the way CommonJS does -- this is
@@ -82,6 +83,7 @@ app.use("/api/style-search", styleSearchRoutes);
 app.use("/api/shop", shopRoutes);
 app.use("/api/try-on", tryOnRoutes);
 app.use("/api/similar-styles", similarStylesRoutes);
+app.use("/api/closet", closetRoutes);
 
 // An over-limit upload (e.g. a huge recording) would otherwise get Express's
 // HTML error page, which the frontend can't show as a message.
