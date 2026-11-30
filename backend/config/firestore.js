@@ -18,6 +18,14 @@
  */
 import { Firestore } from "@google-cloud/firestore";
 
+// The project's Firestore database is a NAMED database called
+// "fitted-project2" (gcloud firestore databases list), not "(default)".
+// Without databaseId the client talks to "(default)", which doesn't exist
+// in this project, so every read and write failed. FIRESTORE_DATABASE_ID
+// overrides the name for another project.
+export const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID || "fitted-project2";
+
 export const db = new Firestore({
   projectId: process.env.GCP_PROJECT_ID,
+  databaseId: FIRESTORE_DATABASE_ID,
 });
