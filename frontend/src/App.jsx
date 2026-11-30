@@ -8,6 +8,7 @@ import SpaTabs from "./components/SpaTabs.jsx";
 import FittingRoomPage from "./pages/FittingRoomPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import MyLooksPage from "./pages/MyLooksPage.jsx";
+import SiteFooter from "./components/SiteFooter.jsx";
 import GooglePhotosPage from "./pages/GooglePhotosPage.jsx";
 import { useGoogleAuth } from "./hooks/useGoogleAuth.js";
 import { trackPageview, trackEvent } from "./services/analytics.js";
@@ -279,6 +280,7 @@ export default function App() {
           />
         </Routes>
       </div>
+      <SiteFooter />
     </HashRouter>
   );
 }

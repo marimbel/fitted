@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SiteFooter from "./components/SiteFooter.jsx";
 import Navbar from "./components/Navbar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
@@ -148,6 +149,7 @@ export default function LoginApp() {
 
         {statusMessage && <div className="auth-status-message">{statusMessage}</div>}
       </div>
+      <SiteFooter />
     </div>
   );
 }

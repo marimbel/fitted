@@ -19,6 +19,8 @@ export default defineConfig({
         architecture: resolve(__dirname, "architecture.html"),
         inspiration: resolve(__dirname, "inspiration.html"),
         login: resolve(__dirname, "login.html"),
+        privacy: resolve(__dirname, "privacy.html"),
+        terms: resolve(__dirname, "terms.html"),
       },
     },
   },
