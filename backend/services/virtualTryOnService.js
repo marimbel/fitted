@@ -30,6 +30,7 @@
  */
 import { GoogleAuth } from "google-auth-library";
 import axios from "axios";
+import { trackApiCall } from "./apiCallTracking.js";
 
 const auth = new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" });
 
@@ -105,9 +106,11 @@ async function defaultPost(body) {
   const client = await auth.getClient();
   const accessToken = (await client.getAccessToken()).token;
 
-  const response = await axios.post(endpointUrl(), body, {
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    timeout: 60000, // observed real-world latency is ~30s per image
-  });
+  const response = await trackApiCall({ api: "vertex-ai", event: "virtual_try_on" }, () =>
+    axios.post(endpointUrl(), body, {
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      timeout: 60000, // observed real-world latency is ~30s per image
+    })
+  );
   return response.data;
 }

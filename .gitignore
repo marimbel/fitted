@@ -23,3 +23,4 @@ __pycache__/
 /inspiration_cutouts.zip
 /adk/node_modules/
 /adk/**/.env
+/docs/analytics-report/report_assets/

@@ -12,6 +12,7 @@
  * Only one recording can be active at a time, and leaving the page stops the
  * microphone and cancels any pending permission prompt or upload.
  */
+import { trackEvent } from "../services/analytics.js";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../services/apiClient.js";
 
@@ -171,6 +172,8 @@ export function useVoiceRecorder() {
       s.busy = false;
       setStyleRequest(parsed);
       setStatus("done");
+      // GA4 funnel step: a spoken request Gemini turned into a structured request.
+      trackEvent({ category: "API Request", action: "Called Gemini API", label: "Voice Request" });
     } catch (err) {
       if (session !== s.session || err.name === "AbortError") return;
       fail(err instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : err.message || "Could not process the recording.");
