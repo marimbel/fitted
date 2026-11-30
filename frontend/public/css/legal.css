@@ -1,0 +1,36 @@
+/* Privacy Policy and Terms of Service pages (privacy.html, terms.html):
+   a single readable column of text. */
+.legal-page {
+  padding: 4rem 0 5rem;
+}
+
+.legal-container {
+  max-width: 760px;
+}
+
+.legal-page h1 {
+  margin-bottom: 0.5rem;
+}
+
+.legal-updated {
+  color: var(--color-text-secondary, #74716b);
+  margin-bottom: 2rem;
+}
+
+.legal-page h2 {
+  font-size: 1.35rem;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.legal-page p,
+.legal-page li {
+  line-height: 1.7;
+}
+
+.legal-page li {
+  margin-bottom: 0.5rem;
+}
+
+.legal-page a {
+  color: var(--color-accent, #a8957d);
+}
