@@ -436,6 +436,14 @@ function toggleCloset(photo, pageTitle) {
     };
   }
   writeStorage(CLOSET_ITEMS_KEY, items);
+  // GA4 event for this static page (gtag comes from the snippet in
+  // inspiration.html's <head>; skipped if GA4 isn't loaded).
+  if (typeof window.gtag === "function") {
+    window.gtag("event", saved ? "remove_from_closet" : "save_to_closet", {
+      item_category: photo.category,
+      page_title: pageTitle,
+    });
+  }
   return !saved;
 }
 

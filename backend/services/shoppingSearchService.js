@@ -39,6 +39,8 @@ export function normalizeShoppingResults(data, limit = 16) {
  * Throws when SerpApi is not configured or reports an error, so the agent
  * can record the failure in its trace instead of silently returning nothing.
  */
+import { trackApiCall } from "./apiCallTracking.js";
+
 export async function searchGoogleShopping(query, { limit = 16 } = {}) {
   const apiKey = process.env.SERPAPI_KEY;
   if (!apiKey) {
@@ -51,11 +53,15 @@ export async function searchGoogleShopping(query, { limit = 16 } = {}) {
   }
 
   const params = new URLSearchParams({ engine: "google_shopping", q: query, api_key: apiKey, gl: "us", hl: "en" });
-  const response = await fetch(`${SERPAPI_URL}?${params}`, { signal: AbortSignal.timeout(25000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) {
-    throw new Error(data.error || `Shopping search failed (HTTP ${response.status})`);
-  }
+  // Logged to Cloud Logging + GA4 (never the api key -- only the query).
+  const data = await trackApiCall({ api: "serpapi", event: "google_shopping", detail: { query } }, async () => {
+    const response = await fetch(`${SERPAPI_URL}?${params}`, { signal: AbortSignal.timeout(25000) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || body.error) {
+      throw new Error(body.error || `Shopping search failed (HTTP ${response.status})`);
+    }
+    return body;
+  });
   const results = normalizeShoppingResults(data, 40);
   cache.set(key, { at: Date.now(), results });
   return { results: results.slice(0, limit), cached: false };

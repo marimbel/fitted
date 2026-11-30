@@ -1,4 +1,5 @@
 import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
+import { trackEvent } from "../services/analytics.js";
 import GeminiCallDetails from "../components/GeminiCallDetails.jsx";
 import { useGooglePhotosPicker } from "../hooks/useGooglePhotosPicker.js";
 
@@ -29,7 +30,11 @@ export default function GooglePhotosPage({ auth, photoAnalyses, onAnalysesAdded,
 
   async function handleImport() {
     const newAnalyses = await photosPicker.pickPhotos();
-    if (newAnalyses?.length) onAnalysesAdded(newAnalyses);
+    if (newAnalyses?.length) {
+      onAnalysesAdded(newAnalyses);
+      // GA4 funnel step: photos brought in from the social network.
+      trackEvent({ category: "Social Network", action: "Imported Google Photos", label: `${newAnalyses.length} photo(s)` });
+    }
   }
 
   function toDataUrl(analysis) {

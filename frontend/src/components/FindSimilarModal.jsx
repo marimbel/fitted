@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { trackEvent } from "../services/analytics.js";
 import Modal from "./Modal.jsx";
 import { requestFindSimilar } from "../services/findSimilarService.js";
 
@@ -58,6 +59,7 @@ export default function FindSimilarModal({ isOpen, onClose, likedItems, auth, sa
       const chosen = likedItems.filter((item) => picked.includes(item.id));
       setResult(await requestFindSimilar({ idToken: auth.idToken, likedItems: chosen }));
       setStatus("done");
+      trackEvent({ category: "Find Similar", action: "Ran Find Similar", label: `${chosen.length} item(s)` });
     } catch (err) {
       setError(err.message);
       setStatus("error");
@@ -161,7 +163,12 @@ export default function FindSimilarModal({ isOpen, onClose, likedItems, auth, sa
                           {product.price} · {product.store}
                         </p>
                         <p className="find-similar-card-reason">{product.reason}</p>
-                        <a href={product.link} target="_blank" rel="noopener noreferrer">
+                        <a
+                          href={product.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => trackEvent({ category: "Find Similar", action: "Opened Store Link", label: product.store })}
+                        >
                           View at store &rarr;
                         </a>
                       </article>

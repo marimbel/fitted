@@ -27,6 +27,7 @@
  */
 import { GoogleAuth } from "google-auth-library";
 import axios from "axios";
+import { trackApiCall } from "./apiCallTracking.js";
 import { fetchImageAsBase64 } from "../utils/fetchImage.js";
 
 const auth = new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" });
@@ -55,10 +56,12 @@ export async function getImageEmbedding({ imageBase64, imageUrl }) {
   const client = await auth.getClient();
   const accessToken = (await client.getAccessToken()).token;
 
-  const response = await axios.post(
-    endpointUrl(),
-    { instances: [{ image: { bytesBase64Encoded } }] },
-    { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" } }
+  const response = await trackApiCall({ api: "vertex-ai", event: "image_embedding" }, () =>
+    axios.post(
+      endpointUrl(),
+      { instances: [{ image: { bytesBase64Encoded } }] },
+      { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" } }
+    )
   );
 
   const embedding = response.data?.predictions?.[0]?.imageEmbedding;
