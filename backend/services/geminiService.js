@@ -68,8 +68,32 @@ export async function generateStructured(parts, schema, meta = {}) {
       trackServerEvent("gemini_api_call", { label, duration_ms: durationMs, status: "error" }, uid),
       logApiCall({ source: "backend", api: "gemini", event: label, detail: { durationMs }, error: err.message }),
     ]);
-    throw err;
+    // The full Google error is in Cloud Logging (above); users get a short,
+    // readable message instead of the raw API dump.
+    throw friendlyGeminiError(err);
   }
+}
+
+/**
+ * Turns Gemini's long technical errors into one readable sentence for the
+ * app. Exported for tests.
+ */
+export function friendlyGeminiError(err) {
+  const message = err?.message || String(err);
+  let friendly = null;
+  if (/429|quota|Too Many Requests/i.test(message)) {
+    friendly = "Fitted's AI has reached its usage limit for now. Please try again later.";
+  } else if (/503|overloaded|high demand|UNAVAILABLE/i.test(message)) {
+    friendly = "Gemini is very busy right now. Please try again in a minute.";
+  } else if (/404|no longer available|not found/i.test(message) && /model/i.test(message)) {
+    friendly = "The AI model setting on the server is out of date (GEMINI_MODEL).";
+  } else if (/API key|PERMISSION_DENIED|403/i.test(message)) {
+    friendly = "The server's Gemini API key isn't working. Check GEMINI_API_KEY and billing.";
+  }
+  if (!friendly) return err;
+  const wrapped = new Error(friendly);
+  wrapped.cause = err;
+  return wrapped;
 }
 
 /**
