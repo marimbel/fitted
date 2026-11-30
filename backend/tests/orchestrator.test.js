@@ -256,3 +256,11 @@ test("display-only fields (image previews, call details) never reach a prompt", 
   assert.deepEqual(cleaned, { garments: ["tee"] });
   assert.equal(stripDisplayFields(null), null);
 });
+
+test("Gemini errors become short readable messages", async () => {
+  const { friendlyGeminiError } = await import("../services/geminiService.js");
+  assert.match(friendlyGeminiError(new Error("[429 Too Many Requests] You exceeded your current quota")).message, /usage limit/);
+  assert.match(friendlyGeminiError(new Error("[503 Service Unavailable] high demand")).message, /busy/);
+  const other = new Error("something else");
+  assert.equal(friendlyGeminiError(other), other);
+});
