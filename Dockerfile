@@ -22,7 +22,7 @@
 # Build + deploy from the REPO ROOT with Cloud Build, e.g.:
 #   gcloud run deploy fitted --source . --region us-central1 \
 #     --allow-unauthenticated \
-#     --set-env-vars GCP_PROJECT_ID=fitted-project2,GOOGLE_OAUTH_CLIENT_ID=...,GEMINI_API_KEY=...,GEMINI_MODEL=gemini-2.0-flash
+#     --set-env-vars GCP_PROJECT_ID=fitted-project2,GOOGLE_OAUTH_CLIENT_ID=...,GEMINI_API_KEY=...,GEMINI_MODEL=gemini-3.8-flash
 # (see README.md's Docker Deployment section for the full command and
 # the one-time IAM step Firestore needs).
 # =============================================================================
