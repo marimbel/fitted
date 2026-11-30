@@ -12,14 +12,17 @@
  *   result  - the object returned by the backend, or null
  *   error   - error message string, or null
  *   onSaveLook - (look) => void
+ *   shop       - optional { idToken, styleRequest, savedIds, onToggleSave }:
+ *                adds "Shop this look" (real products + prices) to each look
  */
 import { PRODUCTS } from "../data/products.js";
+import ShopTheLook from "./ShopTheLook.jsx";
 
 function productsFor(look) {
   return look.productIds.map((id) => PRODUCTS.find((product) => product.id === id)).filter(Boolean);
 }
 
-export default function LookResultsPanel({ status, result, error, onSaveLook }) {
+export default function LookResultsPanel({ status, result, error, onSaveLook, shop }) {
   if (status === "idle") return null;
 
   if (status === "loading") {
@@ -74,6 +77,16 @@ export default function LookResultsPanel({ status, result, error, onSaveLook }) 
               <button type="button" className="btn-fitted btn-outline btn-sm" onClick={() => onSaveLook(look)}>
                 Save to My Looks
               </button>
+              {shop && (
+                <ShopTheLook
+                  key={`${result.id || ""}-${index}`}
+                  look={look}
+                  styleRequest={shop.styleRequest}
+                  idToken={shop.idToken}
+                  savedIds={shop.savedIds}
+                  onToggleSave={shop.onToggleSave}
+                />
+              )}
             </div>
           );
         })}

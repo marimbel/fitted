@@ -96,3 +96,25 @@ export function clearRemovedIds() {
     // ignore
   }
 }
+
+// ---------------------------------------------------------------------
+// Closet boards: the user's own named boards in My Looks ("Work Clothes",
+// "Date Night"...). Each board lists saved item ids and saved look ids.
+// Stored with the rest of the closet (and synced to Firestore for
+// signed-in users, see closetSync.js).
+// ---------------------------------------------------------------------
+const BOARDS_KEY = "fitted.closet.boards";
+
+/** All boards: [{ id, name, itemIds: [], lookIds: [] }]. */
+export function readBoards() {
+  const boards = readJson(BOARDS_KEY, []);
+  return Array.isArray(boards) ? boards : [];
+}
+
+export function writeBoards(boards) {
+  try {
+    window.localStorage.setItem(BOARDS_KEY, JSON.stringify(boards));
+  } catch {
+    // Storage full or blocked (private mode): boards just won't persist.
+  }
+}

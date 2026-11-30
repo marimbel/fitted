@@ -506,6 +506,7 @@ export default function FittingRoomPage({
         isOpen={isLookBuilderOpen}
         onClose={() => setIsLookBuilderOpen(false)}
         onComplete={handleLookBuilderComplete}
+        idToken={auth.isSignedIn ? auth.idToken : null}
       />
 
       {/* The Stage: full width, at the top -- the uploaded photo and the
@@ -643,7 +644,13 @@ export default function FittingRoomPage({
 
           <div className="ai-recommendations-results">
             <AgentTracePanel steps={agentSteps} current={currentAgentStep} live={lookStatus === "loading"} />
-            <LookResultsPanel status={lookStatus} result={lookResult} error={lookError} onSaveLook={handleSaveLook} />
+            <LookResultsPanel
+              status={lookStatus}
+              result={lookResult}
+              error={lookError}
+              onSaveLook={handleSaveLook}
+              shop={auth.isSignedIn ? { idToken: auth.idToken, styleRequest, savedIds: favoriteIds, onToggleSave: onToggleExternalItem } : null}
+            />
           </div>
         </div>
       </section>

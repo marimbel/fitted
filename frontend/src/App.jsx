@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem, readItemsMap, writeItemsMap, readRemovedIds, clearRemovedIds } from "./services/closetStorage.js";
+import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem, readItemsMap, writeItemsMap, readRemovedIds, clearRemovedIds, readBoards, writeBoards } from "./services/closetStorage.js";
 import { fetchServerCloset, saveServerCloset, mergeClosets } from "./services/closetSync.js";
 import { PRODUCTS } from "./data/products.js";
 import Navbar from "./components/Navbar.jsx";
@@ -141,6 +141,15 @@ export default function App() {
   // server copy with this browser's (nothing is lost either way), then
   // save every change back -- debounced so a burst of hearts is one write.
   const closetSyncReady = useRef(false);
+
+  // Closet boards (My Looks): the user's own named boards. useState with
+  // a lazy initializer reads localStorage once; the effect below writes
+  // every change back (and the save effect further down syncs them).
+  const [boards, setBoards] = useState(() => readBoards());
+  useEffect(() => {
+    writeBoards(boards);
+  }, [boards]);
+
   useEffect(() => {
     closetSyncReady.current = false;
     if (!auth.isSignedIn || !auth.idToken) return;
@@ -148,7 +157,8 @@ export default function App() {
     fetchServerCloset(auth.idToken)
       .then((server) => {
         if (cancelled) return;
-        const merged = mergeClosets({ ids: readClosetIds(), items: readItemsMap() }, server, readRemovedIds());
+        const merged = mergeClosets({ ids: readClosetIds(), items: readItemsMap(), boards: readBoards() }, server, readRemovedIds());
+        setBoards(merged.boards);
         writeItemsMap(merged.items);
         clearRemovedIds();
         setInspirationItems(readInspirationItems());
@@ -164,10 +174,10 @@ export default function App() {
   useEffect(() => {
     if (!auth.isSignedIn || !auth.idToken || !closetSyncReady.current) return;
     const timer = setTimeout(() => {
-      saveServerCloset(auth.idToken, { ids: favoriteIds, items: readItemsMap() }).catch(() => {});
+      saveServerCloset(auth.idToken, { ids: favoriteIds, items: readItemsMap(), boards }).catch(() => {});
     }, 800);
     return () => clearTimeout(timer);
-  }, [favoriteIds, inspirationItems, auth.isSignedIn, auth.idToken]);
+  }, [favoriteIds, inspirationItems, boards, auth.isSignedIn, auth.idToken]);
 
   function handleToggleFavorite(product) {
     const willFavorite = !favoriteIds.includes(product.id);
@@ -262,6 +272,8 @@ export default function App() {
                 auth={auth}
                 shopProducts={shopProducts}
                 inspirationItems={inspirationItems}
+                boards={boards}
+                onBoardsChange={setBoards}
               />
             }
           />

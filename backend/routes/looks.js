@@ -10,11 +10,19 @@
  * GET    /api/looks/saved      -> read users/{uid}/savedLooks
  * POST   /api/looks/saved      -> save one look (My Looks, persisted)
  * DELETE /api/looks/saved/:id  -> remove a saved look
+ * POST   /api/looks/shop       -> Shop the Look: real products + prices
+ *                                 for one look (agents/shopTheLook.js)
  */
 import { Router } from "express";
 import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
 import { runOrchestrator } from "../agents/orchestrator.js";
 import { db } from "../config/firestore.js";
+import { runShopTheLook } from "../agents/shopTheLook.js";
+import { consumeDailyQuota } from "../services/usageLimits.js";
+
+// Shop the Look runs per user per UTC day (each uses up to 3 Google
+// Shopping searches from the shared SerpApi quota).
+const SHOP_LOOK_DAILY_LIMIT = Number(process.env.SHOP_LOOK_DAILY_LIMIT) || 6;
 
 const router = Router();
 
@@ -88,6 +96,29 @@ router.delete("/saved/:id", verifyAuthToken, async (req, res) => {
   try {
     await db.collection(`users/${req.user.uid}/savedLooks`).doc(req.params.id).delete();
     res.json({ ok: true });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+/**
+ * POST /api/looks/shop
+ *   Body: { look: { name, productIds }, styleRequest }
+ *   Finds real products like each piece of the look on Google Shopping and
+ *   returns them with prices (retrieval first, then Gemini chooses).
+ */
+router.post("/shop", verifyAuthToken, async (req, res) => {
+  const look = req.body?.look;
+  if (!look || !Array.isArray(look.productIds) || look.productIds.length === 0) {
+    return res.status(400).json({ error: "A look with productIds is required." });
+  }
+  const quota = await consumeDailyQuota(req.user.uid, "shopTheLook", SHOP_LOOK_DAILY_LIMIT);
+  if (!quota.allowed) {
+    return res.status(429).json({ error: `You've used Shop the Look ${quota.limit} times today -- try again tomorrow.` });
+  }
+  try {
+    const cleanLook = { name: String(look.name || "Look").slice(0, 120), productIds: look.productIds.map(String).slice(0, 6) };
+    res.json(await runShopTheLook({ look: cleanLook, styleRequest: req.body.styleRequest || {}, uid: req.user.uid }));
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
