@@ -50,13 +50,14 @@ import { checkLookRules } from "../../backend/agents/lookRules.js";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_ROUNDS = 3;
 
-// Gemini sometimes answers 503 "high demand" or 429 "rate limit" for a
-// few seconds. Retry those automatically with growing waits (2s, 4s,
-// 8s ... up to 20s, about a minute in total) instead of failing the
-// agent. Passed to every LlmAgent below.
+// Gemini sometimes answers 503 "high demand" for a few seconds. Retry
+// server errors automatically with growing waits (2s, 4s, 8s ... up to
+// 20s, about a minute in total) instead of failing the agent. 429 is NOT
+// retried: on the free tier it usually means the DAILY quota is used up,
+// and retrying would only burn more requests. Passed to every LlmAgent.
 const GENERATE_CONFIG = {
   httpOptions: {
-    retryOptions: { attempts: 6, initialDelay: 2, maxDelay: 20, httpStatusCodes: [408, 429, 500, 502, 503, 504] },
+    retryOptions: { attempts: 6, initialDelay: 2, maxDelay: 20, httpStatusCodes: [408, 500, 502, 503, 504] },
   },
 };
 
