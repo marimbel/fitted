@@ -11,12 +11,68 @@
  * exact model identifier in https://aistudio.google.com before the demo.
  */
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleAuth } from "google-auth-library";
+import axios from "axios";
 import { db } from "../config/firestore.js";
 import { photoAnalysisSchema, styleRequestSchema } from "../agents/schemas.js";
 import { trackServerEvent } from "./analyticsService.js";
 import { logApiCall } from "./loggingService.js";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+// ---------------------------------------------------------------------
+// Two ways to reach the same Gemini models, picked by GEMINI_BACKEND:
+//   (unset)  -> the Gemini API with GEMINI_API_KEY (AI Studio key; its
+//               free tier allows 20 requests/day per model)
+//   "vertex" -> Gemini on Vertex AI, billed to the Cloud project
+//               (GCP_PROJECT_ID) and authorized by the Cloud Run service
+//               account -- no API key and no free-tier daily cap.
+// Everything else in the app is identical either way.
+// ---------------------------------------------------------------------
+const USE_VERTEX = (process.env.GEMINI_BACKEND || "").toLowerCase() === "vertex";
+const vertexAuth = USE_VERTEX ? new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" }) : null;
+
+/**
+ * The @google/generative-ai schema helpers write types in lowercase
+ * ("object"); Vertex AI's REST API expects the enum names ("OBJECT").
+ * Returns a copy with every `type` upper-cased. Exported for tests.
+ */
+export function toVertexSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(toVertexSchema);
+  if (!schema || typeof schema !== "object") return schema;
+  const copy = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "type" && typeof value === "string") copy.type = value.toUpperCase();
+    else if (key === "properties") copy.properties = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toVertexSchema(v)]));
+    else if (key === "items") copy.items = toVertexSchema(value);
+    else copy[key] = value;
+  }
+  return copy;
+}
+
+/** One generateContent call on Vertex AI; returns the response text. */
+async function generateOnVertex(modelName, parts, generationConfig) {
+  const project = process.env.GCP_PROJECT_ID;
+  const location = process.env.GEMINI_VERTEX_LOCATION || "global";
+  const host = location === "global" ? "aiplatform.googleapis.com" : `${location}-aiplatform.googleapis.com`;
+  const url = `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${modelName}:generateContent`;
+  const token = (await (await vertexAuth.getClient()).getAccessToken()).token;
+  try {
+    const { data } = await axios.post(
+      url,
+      {
+        contents: [{ role: "user", parts }],
+        generationConfig: { ...generationConfig, responseSchema: toVertexSchema(generationConfig.responseSchema) },
+      },
+      { headers: { Authorization: `Bearer ${token}` }, timeout: 120000 }
+    );
+    return (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  } catch (err) {
+    // Surface Vertex's own message (e.g. "429 ... quota" or "404 model not found").
+    const detail = err.response?.data?.error;
+    throw new Error(detail ? `[Vertex AI ${detail.code} ${detail.status}] ${detail.message}` : err.message);
+  }
+}
 
 /**
  * Shared low-level helper: call Gemini with multimodal input and get
@@ -35,20 +91,24 @@ export async function generateStructured(parts, schema, meta = {}) {
   const { label = "GeminiCall", uid = "server", thinkingLevel } = meta;
   const startedAt = Date.now();
 
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: schema,
-      // Lower reasoning and a short output help voice requests return sooner.
-      ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-      ...(label === "VoiceParsing" ? { maxOutputTokens: 512 } : {}),
-    },
-  });
+  const modelName = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const generationConfig = {
+    responseMimeType: "application/json",
+    responseSchema: schema,
+    // Lower reasoning and a short output help voice requests return sooner.
+    ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+    ...(label === "VoiceParsing" ? { maxOutputTokens: 512 } : {}),
+  };
 
   try {
-    const result = await model.generateContent(parts);
-    const text = result.response.text();
+    let text;
+    if (USE_VERTEX) {
+      text = await generateOnVertex(modelName, parts, generationConfig);
+    } else {
+      const model = genAI.getGenerativeModel({ model: modelName, generationConfig });
+      const result = await model.generateContent(parts);
+      text = result.response.text();
+    }
     const parsed = JSON.parse(text);
     const durationMs = Date.now() - startedAt;
 
@@ -105,7 +165,7 @@ export function friendlyGeminiError(err) {
  */
 function describeGeminiCall({ label, parts, schemaName, durationMs, firestorePath }) {
   return {
-    api: "Gemini API · models.generateContent",
+    api: USE_VERTEX ? "Gemini on Vertex AI · generateContent" : "Gemini API · models.generateContent",
     model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
     label,
     inputs: parts.map((part) =>

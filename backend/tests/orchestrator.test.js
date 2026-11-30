@@ -264,3 +264,9 @@ test("Gemini errors become short readable messages", async () => {
   const other = new Error("something else");
   assert.equal(friendlyGeminiError(other), other);
 });
+
+test("toVertexSchema upper-cases every type for the Vertex AI REST API", async () => {
+  const { toVertexSchema } = await import("../services/geminiService.js");
+  const out = toVertexSchema({ type: "object", properties: { tags: { type: "array", items: { type: "string" } } }, required: ["tags"] });
+  assert.deepEqual(out, { type: "OBJECT", properties: { tags: { type: "ARRAY", items: { type: "STRING" } } }, required: ["tags"] });
+});
