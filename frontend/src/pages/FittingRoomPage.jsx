@@ -506,13 +506,13 @@ export default function FittingRoomPage({
         <h1>Virtual Try-On</h1>
         <p>Find something you love. See how it fits your style.</p>
         <div className="fitting-room-heading-actions">
-          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsExploreStyleOpen(true)}>
+          <button type="button" className="btn-fitted btn-outline btn-rounded explore-style-trigger" onClick={() => setIsExploreStyleOpen(true)}>
             Explore Your Style
           </button>
-          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsLookBuilderOpen(true)}>
+          <button type="button" className="btn-fitted btn-outline btn-rounded explore-style-trigger" onClick={() => setIsLookBuilderOpen(true)}>
             LookBuilder
           </button>
-          <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsFindSimilarOpen(true)}>
+          <button type="button" className="btn-fitted btn-outline btn-rounded explore-style-trigger" onClick={() => setIsFindSimilarOpen(true)}>
             Find Similar Styles
           </button>
         </div>

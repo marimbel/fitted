@@ -2044,3 +2044,9 @@
 .shop-all-heading {
   margin-bottom: var(--space-sm);
 }
+
+/* Rounded corners for the Fitting Room's top actions (Explore Your Style,
+   LookBuilder, Find Similar Styles) and Choose / Change Photo. */
+.btn-fitted.btn-rounded {
+  border-radius: 999px;
+}
