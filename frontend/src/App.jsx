@@ -277,7 +277,7 @@ export default function App() {
   return (
     <HashRouter>
       <RouteTracker />
-      <Navbar activePage="app" />
+      <Navbar activePage="app" wide />
 
       <div className="spa-shell-wide">
         <SpaTabs />
@@ -320,6 +320,7 @@ export default function App() {
                 onToggleFavorite={handleToggleFavorite}
                 auth={auth}
                 closetItems={likedItems}
+                onToggleExternalItem={handleToggleExternalItem}
               />
             }
           />

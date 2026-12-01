@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import CategoryFilter from "../components/CategoryFilter.jsx";
 import ProductGrid from "../components/ProductGrid.jsx";
 import ShopPicks from "../components/ShopPicks.jsx";
+import ShopSearch from "../components/ShopSearch.jsx";
+import ShopDiscover from "../components/ShopDiscover.jsx";
 
 /**
  * ShopPage.jsx
@@ -22,10 +24,16 @@ import ShopPicks from "../components/ShopPicks.jsx";
  * reaching for a local data file: it's purely presentational, the same
  * "dumb component" pattern ProductCard already uses.
  *
- * "Picked for you" (ShopPicks.jsx) at the top is personalized by the
- * ShopCurator agent from My Closet, LookBuilder answers and past requests.
+ * The page has four parts, top to bottom:
+ *   1. "Search for items" (ShopSearch.jsx) -- a real Google Shopping
+ *      search through the ShopScout agent.
+ *   2. "Suggested for you" (ShopDiscover.jsx) -- ShopScout writes searches
+ *      from the shopper's closet and past requests, runs two at random.
+ *   3. "Picked for you" (ShopPicks.jsx) -- the ShopCurator agent ranks the
+ *      Mock Shop catalog for this shopper.
+ *   4. "All products" -- the Mock Shop catalog with category filters.
  */
-export default function ShopPage({ products, status, error, selectedProduct, selectedProductIds, onSelectProduct, favoriteIds, onToggleFavorite, auth, closetItems = [] }) {
+export default function ShopPage({ products, status, error, selectedProduct, selectedProductIds, onSelectProduct, favoriteIds, onToggleFavorite, auth, closetItems = [], onToggleExternalItem }) {
   const [activeCategory, setActiveCategory] = useState("All");
 
   // Mock Shop's own catalog doesn't share Fitted's fashion categories
@@ -46,8 +54,25 @@ export default function ShopPage({ products, status, error, selectedProduct, sel
     <div>
       <div className="fitting-room-heading">
         <h1>Shop</h1>
-        <p>Live from Shopify's Mock Shop API — a real external product catalog, not Fitted's own demo data.</p>
+        <p>Real products from Google Shopping, picked for you by Fitted's agents, plus the live Shopify Mock Shop catalog.</p>
       </div>
+
+      {/* Real-store products: heart saves to My Closet, Try It On adds to the queue. */}
+      <ShopSearch
+        auth={auth}
+        savedIds={favoriteIds}
+        selectedIds={selectedProductIds || []}
+        onToggleSave={onToggleExternalItem}
+        onTryOn={onSelectProduct}
+      />
+      <ShopDiscover
+        auth={auth}
+        closetItems={closetItems}
+        savedIds={favoriteIds}
+        selectedIds={selectedProductIds || []}
+        onToggleSave={onToggleExternalItem}
+        onTryOn={onSelectProduct}
+      />
 
       {selectedProduct && (
         <div className="shop-selection-note">
@@ -75,7 +100,7 @@ export default function ShopPage({ products, status, error, selectedProduct, sel
 
       {status === "done" && (
         <>
-          <h2 className="h5 shop-all-heading">All products</h2>
+          <h2 className="h5 shop-all-heading">All products <span className="shop-all-source">· Shopify Mock Shop catalog</span></h2>
           <CategoryFilter categories={categories} activeCategory={activeCategory} onChange={setActiveCategory} />
 
           <ProductGrid

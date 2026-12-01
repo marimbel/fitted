@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import PhotoUploader from "../components/PhotoUploader.jsx";
+import PhotoStartCard from "../components/PhotoStartCard.jsx";
 import SelectedProduct from "../components/SelectedProduct.jsx";
 import TryOnPanel from "../components/TryOnPanel.jsx";
 import CategoryFilter from "../components/CategoryFilter.jsx";
@@ -15,7 +16,7 @@ import AgentTracePanel from "../components/AgentTracePanel.jsx";
 import ClosetTray from "../components/ClosetTray.jsx";
 import { generateLooksLive } from "../services/agentStream.js";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
 import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js";
 import { requestTextStyleRequest } from "../services/styleRequestService.js";
@@ -26,6 +27,8 @@ import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
 import { readHiddenIds, writeHiddenIds } from "../services/closetStorage.js";
 import { searchKeywords, productMatches } from "../utils/styleSearch.js";
+import { searchStores } from "../services/webShopService.js";
+import { WebProductRow } from "../components/WebProductCard.jsx";
 
 /**
  * FittingRoomPage.jsx
@@ -138,6 +141,7 @@ export default function FittingRoomPage({
   // the same reason -- it's imported from the Google Photos tab, not
   // owned by this page. ---
   const recorder = useVoiceRecorder();
+  const navigate = useNavigate(); // the start card's "Import from Google Photos" opens the Photos tab
   // Scroll target for the "Get AI Style Recommendations" section --
   // AddStylesModal.jsx closes itself and scrolls here after a
   // successful parse, so the user lands on the result (or the hint
@@ -160,6 +164,11 @@ export default function FittingRoomPage({
   // user is signed in and has a photo to build looks from. Typing or
   // saying something in that popup can set BOTH at once. ---
   const [styleSearchTerm, setStyleSearchTerm] = useState("");
+  // Real products for that search, from Google Shopping (ShopScout's
+  // searchStores via POST /api/shop/search) -- shown above the rack, so
+  // "Add more Styles" really adds styles instead of only filtering.
+  const [storeSearch, setStoreSearch] = useState({ status: "idle", query: "", results: [], error: null });
+  const storeResultsRef = useRef(null);
   const [isAddStylesOpen, setIsAddStylesOpen] = useState(false);
 
   // --- Explore Your Style (ExploreStyleModal.jsx): guided "by style" ->
@@ -392,25 +401,42 @@ export default function FittingRoomPage({
   // product grid below (works whether or not the user is signed in --
   // see filteredProducts above); the real Gemini call only happens when
   // signed in, same gate as the voice path and "Generate Looks" itself.
+  // Searches real stores for the request and scrolls the results into view.
+  async function runStoreSearch(query) {
+    const trimmed = (query || "").trim();
+    if (!trimmed) return;
+    setStoreSearch({ status: "loading", query: trimmed, results: [], error: null });
+    setTimeout(() => storeResultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    try {
+      const found = await searchStores({ idToken: auth.isSignedIn ? auth.idToken : null, query: trimmed });
+      setStoreSearch({ status: "done", query: found.query, results: found.results, error: null });
+      trackEvent({ category: "API Request", action: "Searched Real Stores", label: trimmed });
+    } catch (err) {
+      setStoreSearch({ status: "error", query: trimmed, results: [], error: err.message });
+    }
+  }
+
+  function clearSearch() {
+    setStyleSearchTerm("");
+    setStoreSearch({ status: "idle", query: "", results: [], error: null });
+  }
+
   async function handleAddStylesTextSubmit(text) {
     setStyleSearchTerm(text);
+    runStoreSearch(text);
 
     if (!auth.isSignedIn) {
       setIsAddStylesOpen(false);
       return;
     }
 
+    setIsAddStylesOpen(false);
     try {
       const parsed = await requestTextStyleRequest({ idToken: auth.idToken, text });
-      setStyleRequest(parsed);
+      setStyleRequest(parsed); // ready for "Generate Looks" further down
       trackEvent({ category: "API Request", action: "Called Gemini API", label: "Parsed Typed Style Request" });
-      revealAiRecommendations();
-      if (photoAnalyses.length > 0) {
-        handleGenerateLooks(parsed); // already have a photo -- skip straight to results
-      }
     } catch (err) {
       logError("text_style_request_failed", err);
-      revealAiRecommendations(); // still surface the (now-stale) hint/section rather than failing silently
     }
   }
 
@@ -421,10 +447,8 @@ export default function FittingRoomPage({
   function handleAddStylesVoiceParsed(parsed) {
     setStyleRequest(parsed);
     setStyleSearchTerm(parsed.rawTranscript || "");
-    revealAiRecommendations();
-    if (photoAnalyses.length > 0) {
-      handleGenerateLooks(parsed);
-    }
+    setIsAddStylesOpen(false);
+    runStoreSearch(parsed.rawTranscript || [parsed.occasion, ...(parsed.mustHaves || [])].filter(Boolean).join(" "));
   }
 
   // ExploreStyleModal's "Explore by Style" path: the chosen archetype's
@@ -503,6 +527,20 @@ export default function FittingRoomPage({
 
   const canGenerateLooks = auth.isSignedIn && photoAnalyses.length > 0 && Boolean(styleRequest);
 
+  // The round "Record your style request" mic. It sits above the Stage's
+  // color swatches once there's a photo, and beside the queue before that.
+  const recordControl = (
+    <StyleRequestRecorder
+      variant="mic"
+      recorder={recorder}
+      idToken={auth.idToken}
+      onParsed={setStyleRequest}
+      onNeedSignIn={
+        auth.isSignedIn ? undefined : () => aiRecommendationsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }
+    />
+  );
+
   return (
     <div>
       <div className="fitting-room-heading">
@@ -561,21 +599,15 @@ export default function FittingRoomPage({
             activeView={activeStageView}
             onViewChange={handleStageViewChange}
             onProductDrop={handleProductDrop}
-            uploadControl={<PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} />}
-            recordControl={
-              <StyleRequestRecorder
-                variant="mic"
-                recorder={recorder}
-                idToken={auth.idToken}
-                onParsed={setStyleRequest}
-                onNeedSignIn={
-                  auth.isSignedIn ? undefined : () => aiRecommendationsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-                }
-              />
+            uploadControl={
+              <PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} onImportFromGooglePhotos={() => navigate("/photos")} />
             }
+            emptyState={<PhotoStartCard onPhotoSelected={onPhotoSelected} onOpenGooglePhotos={() => navigate("/photos")} />}
+            recordControl={recordControl}
           />
         </div>
         <div className="fitting-room-queue-col">
+          {!photo && <div className="queue-record-card">{recordControl}</div>}
           <SelectedProduct
             products={selectedProducts}
             hasPhoto={Boolean(photo)}
@@ -611,13 +643,46 @@ export default function FittingRoomPage({
           </button>
         </div>
 
+        {storeSearch.status !== "idle" && (
+          <section className="store-results" ref={storeResultsRef}>
+            <div className="shop-panel-head">
+              <div>
+                <p className="eyebrow">From real stores · Google Shopping</p>
+                <h3 className="shop-panel-title">“{storeSearch.query}”</h3>
+              </div>
+              <button type="button" className="style-search-clear" onClick={clearSearch}>
+                Clear search
+              </button>
+            </div>
+            {storeSearch.status === "loading" && (
+              <p className="style-request-status">
+                <span className="try-on-spinner" aria-hidden="true"></span> Searching real stores…
+              </p>
+            )}
+            {storeSearch.status === "error" && <p className="style-request-error">{storeSearch.error}</p>}
+            {storeSearch.status === "done" && storeSearch.results.length === 0 && (
+              <p className="style-request-status">No products found online for that. Try different words.</p>
+            )}
+            {storeSearch.status === "done" && storeSearch.results.length > 0 && (
+              <WebProductRow
+                results={storeSearch.results}
+                source="Add more Styles"
+                savedIds={favoriteIds}
+                selectedIds={selectedProducts.map((product) => product.id)}
+                onToggleSave={onToggleExternalItem}
+                onTryOn={handleToggleProduct}
+              />
+            )}
+          </section>
+        )}
+
         {styleSearchTerm && searchWords.length > 0 && (
           <p className="style-search-active-term">
             {searchMissed
-              ? `Nothing on the rack matches "${searchWords.join(", ")}", so here's everything. Find Similar Styles searches real stores for it.`
-              : `Showing pieces for "${searchWords.join(", ")}"`}{" "}
+              ? `Nothing on Fitted's rack matches "${searchWords.join(" ")}", so the rack shows everything.`
+              : `The rack below is filtered to "${searchWords.join(" ")}"`}{" "}
             —{" "}
-            <button type="button" className="style-search-clear" onClick={() => setStyleSearchTerm("")}>
+            <button type="button" className="style-search-clear" onClick={clearSearch}>
               clear
             </button>
           </p>

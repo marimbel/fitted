@@ -35,3 +35,19 @@ export async function consumeDailyQuota(uid, feature, limit, { firestore = db, n
     return { allowed: true, used: null, limit };
   }
 }
+
+// Guests (not signed in) have no uid, so a few public features are
+// limited per IP address instead. Kept in memory: approximate (each Cloud
+// Run instance counts on its own, and a restart resets it), which is
+// fine for a soft limit protecting the SerpApi quota.
+const ipCounts = new Map(); // "day|feature|ip" -> count
+
+export function consumeIpQuota(ip, feature, limit, { now = new Date() } = {}) {
+  const day = todayKey(now);
+  const key = `${day}|${feature}|${ip || "unknown"}`;
+  for (const k of ipCounts.keys()) if (!k.startsWith(day)) ipCounts.delete(k); // forget past days
+  const used = ipCounts.get(key) || 0;
+  if (used >= limit) return { allowed: false, used, limit };
+  ipCounts.set(key, used + 1);
+  return { allowed: true, used: used + 1, limit };
+}

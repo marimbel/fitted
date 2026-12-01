@@ -15,9 +15,10 @@
  * data-bs-toggle/data-bs-target attributes below — no React state needed.
  *
  * `activePage` is a prop (data passed down from a parent component) that
- * tells this component which link to visually highlight.
+ * tells this component which link to visually highlight. `wide` lets the
+ * navbar span the full page width, matching the Fitting Room's layout.
  */
-export default function Navbar({ activePage }) {
+export default function Navbar({ activePage, wide = false }) {
   const links = [
     { label: "Home", href: "/index.html", key: "home" },
     { label: "About", href: "/about.html", key: "about" },
@@ -29,7 +30,7 @@ export default function Navbar({ activePage }) {
   ];
 
   return (
-    <nav className="navbar navbar-expand-lg fitted-navbar sticky-top">
+    <nav className={`navbar navbar-expand-lg fitted-navbar sticky-top${wide ? " is-wide" : ""}`}>
       <div className="container-fitted">
         <a className="navbar-brand" href="/index.html">
           Fitted
