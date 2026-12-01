@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from "react";
  *   auth - the whole object returned by useGoogleAuth()
  */
 export default function GoogleSignInButton({ auth }) {
-  const { googleStatus, renderGoogleButton, isSignedIn, profile, accessToken, requestPhotosAccess, signOut } = auth;
+  const { googleStatus, renderGoogleButton, isSignedIn, profile, accessToken, requestPhotosAccess, signOut, sessionNotice } = auth;
   const [isOpen, setIsOpen] = useState(false);
   const googleButtonRef = useRef(null);
 
@@ -45,6 +45,11 @@ export default function GoogleSignInButton({ auth }) {
     <div className="google-auth-panel">
       {!isSignedIn ? (
         <>
+          {sessionNotice && (
+            <p className="google-auth-modal-note" role="status">
+              {sessionNotice}
+            </p>
+          )}
           <button type="button" className="btn-fitted btn-dark w-100" onClick={() => setIsOpen(true)}>
             Sign in with Google
           </button>
