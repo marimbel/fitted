@@ -29,6 +29,14 @@ export async function apiFetch(path, { idToken, ...options } = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    // 401 on a signed-in call means the ID token is no longer valid
+    // (Google ID tokens last one hour). Tell useGoogleAuth so it signs
+    // out and asks the user to sign in again, instead of the page
+    // still claiming "Signed in" while every call fails.
+    if (response.status === 401 && idToken) {
+      window.dispatchEvent(new CustomEvent("fitted:auth-expired"));
+      throw new Error("Your sign-in expired. Please sign in with Google again.");
+    }
     throw new Error(data.error || `Request to ${path} failed (${response.status})`);
   }
   return data;

@@ -31,6 +31,7 @@ export default function ProductGrid({
   favoriteIds,
   onSelectProduct,
   onToggleFavorite,
+  onRemoveProduct, // optional: (product) => void -- shows an X on each card
   emptyMessageTitle = "No products found.",
   emptyMessageBody = "Try a different category.",
 }) {
@@ -53,6 +54,7 @@ export default function ProductGrid({
             isFavorite={favoriteIds.includes(product.id)}
             onSelect={() => onSelectProduct(product)}
             onToggleFavorite={() => onToggleFavorite(product)}
+            onRemove={onRemoveProduct ? () => onRemoveProduct(product) : undefined}
           />
         </div>
       ))}

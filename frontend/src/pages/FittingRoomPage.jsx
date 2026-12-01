@@ -12,6 +12,7 @@ import ExploreStyleModal from "../components/ExploreStyleModal.jsx";
 import LookBuilderModal from "../components/LookBuilderModal.jsx";
 import FindSimilarModal from "../components/FindSimilarModal.jsx";
 import AgentTracePanel from "../components/AgentTracePanel.jsx";
+import ClosetTray from "../components/ClosetTray.jsx";
 import { generateLooksLive } from "../services/agentStream.js";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
@@ -20,10 +21,10 @@ import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js"
 import { requestTextStyleRequest } from "../services/styleRequestService.js";
 import { requestStyleScoutByArchetype } from "../services/styleScoutService.js";
 import { savePreferences } from "../services/profileService.js";
-import { apiFetch } from "../services/apiClient.js";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder.js";
 import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
+import { readHiddenIds, writeHiddenIds } from "../services/closetStorage.js";
 
 /**
  * FittingRoomPage.jsx
@@ -60,6 +61,14 @@ import { logEvent, logError } from "../services/logger.js";
  *   photoAnalyses                 - photos imported from the Google
  *                                    Photos tab (GooglePhotosPage.jsx),
  *                                    each already analyzed by Gemini
+ *   likedItems                    - everything in My Closet (any source)
+ *   boards, onBoardsChange        - the user's named boards
+ *   savedLooks, onSaveLook        - saved AI looks (Firestore), shared with My Looks
+ *   onSetSelectedProducts         - (products) => void, replace the queue
+ *                                    ("Try this look")
+ *
+ * "My Closet" (ClosetTray.jsx) sits right under the Stage, so saved
+ * pieces, saved looks and boards can be tried on without leaving the page.
  *
  * There are now FOUR ways to arrive at a `styleRequest` for the agent
  * pipeline to generate looks from -- record your voice
@@ -83,8 +92,27 @@ export default function FittingRoomPage({
   onToggleExternalItem,
   auth,
   photoAnalyses,
+  boards = [],
+  onBoardsChange = () => {},
+  savedLooks = [],
+  onSaveLook = async () => null,
+  onSetSelectedProducts = () => {},
 }) {
   const [activeCategory, setActiveCategory] = useState("All");
+
+  // Pieces removed from the Fitting Room with the X on a card. Saved in
+  // localStorage so they stay hidden after a reload; "Show them again"
+  // brings them back. They stay in the Shop and in My Closet.
+  const [hiddenIds, setHiddenIds] = useState(() => readHiddenIds());
+  function hideFromFittingRoom(product) {
+    const next = [...hiddenIds, product.id];
+    setHiddenIds(next);
+    writeHiddenIds(next);
+  }
+  function showHiddenAgain() {
+    setHiddenIds([]);
+    writeHiddenIds([]);
+  }
 
   // useState for the try-on request's lifecycle: "idle" | "loading" | "done".
   const [tryOnStatus, setTryOnStatus] = useState("idle");
@@ -159,13 +187,14 @@ export default function FittingRoomPage({
   const [lookBuilderResult, setLookBuilderResult] = useState(null);
 
   const filteredProducts = useMemo(() => {
-    const byCategory = activeCategory === "All" ? PRODUCTS : PRODUCTS.filter((product) => product.category === activeCategory);
+    const visible = PRODUCTS.filter((product) => !hiddenIds.includes(product.id));
+    const byCategory = activeCategory === "All" ? visible : visible.filter((product) => product.category === activeCategory);
     const term = styleSearchTerm.trim().toLowerCase();
     if (!term) return byCategory;
     return byCategory.filter(
       (product) => product.name.toLowerCase().includes(term) || product.category.toLowerCase().includes(term)
     );
-  }, [activeCategory, styleSearchTerm]);
+  }, [activeCategory, styleSearchTerm, hiddenIds]);
 
   // Queuing/dequeuing a product clears whatever try-on result is
   // currently on the Stage -- otherwise it would keep showing a result
@@ -191,9 +220,18 @@ export default function FittingRoomPage({
   // onProductDrop) is an alternative to clicking "Select" -- the drag
   // payload is just the product id, so it's resolved back to a real
   // product object here before queuing it the same way a click would.
+  // Closet pieces (ClosetTray) use the same payload, so look in both the
+  // catalog and the closet.
   function handleProductDrop(productId) {
-    const product = PRODUCTS.find((item) => item.id === productId);
+    const product = PRODUCTS.find((item) => item.id === productId) || likedItems.find((item) => item.id === productId);
     if (product) handleToggleProduct(product);
+  }
+
+  // "Try this look" in the closet: queue every piece of the look at once.
+  function handleTryLook(products) {
+    onSetSelectedProducts(products);
+    resetStageResult();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Chains one real Virtual Try-On call per queued item: the first
@@ -326,20 +364,15 @@ export default function FittingRoomPage({
     }
   }
 
+  // Saving goes through App.jsx (onSaveLook) so the look shows up in My
+  // Looks and in the closet below the Stage straight away. Returns the
+  // saved look (or null) so LookResultsPanel can show "Saved".
   async function handleSaveLook(look) {
     try {
-      await apiFetch("/api/looks/saved", {
-        idToken: auth.idToken,
-        method: "POST",
-        body: JSON.stringify({ look }),
-      });
-      trackEvent({ category: "Engagement", action: "Saved Look", label: "My Looks" });
+      return await onSaveLook(look);
     } catch (err) {
-      // A failed save here is non-critical to the rest of the page —
-      // the look is still visible in the results panel either way —
-      // but it's still worth a log entry to notice if this starts
-      // failing often.
       logError("look_save_failed", err);
+      return null;
     }
   }
 
@@ -470,7 +503,7 @@ export default function FittingRoomPage({
   return (
     <div>
       <div className="fitting-room-heading">
-        <h1>Virtual Fitting Room</h1>
+        <h1>Virtual Try-On</h1>
         <p>Find something you love. See how it fits your style.</p>
         <div className="fitting-room-heading-actions">
           <button type="button" className="btn-fitted btn-outline explore-style-trigger" onClick={() => setIsExploreStyleOpen(true)}>
@@ -509,31 +542,63 @@ export default function FittingRoomPage({
         idToken={auth.isSignedIn ? auth.idToken : null}
       />
 
-      {/* The Stage: full width, at the top -- the uploaded photo and the
-          real Virtual Try-On result both display here (TryOnPanel.jsx),
-          on a backdrop whose color is a swatch picker away. */}
-      <TryOnPanel
-        photo={photo}
-        status={tryOnStatus}
-        result={tryOnResult}
-        products={selectedProducts}
-        stepLabel={tryOnStepLabel}
-        imaginedAngles={imaginedAngles}
-        activeView={activeStageView}
-        onViewChange={handleStageViewChange}
-        onProductDrop={handleProductDrop}
-        uploadControl={<PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} />}
-      />
-
-      <div className="fitting-room-below-stage">
-        <SelectedProduct
-          products={selectedProducts}
-          hasPhoto={Boolean(photo)}
-          isSignedIn={auth.isSignedIn}
-          onTryOn={handleTryOn}
-          onRemove={handleRemoveProduct}
-        />
+      {/* The Stage (2/3 of the width) with the try-on queue beside it (1/3).
+          TryOnPanel shows the uploaded photo and the real Virtual Try-On
+          result; the round mic for a spoken style request sits above its
+          color swatches. On small screens the queue drops below the Stage. */}
+      <div className="fitting-room-stage-row">
+        <div className="fitting-room-stage-col">
+          <TryOnPanel
+            photo={photo}
+            status={tryOnStatus}
+            result={tryOnResult}
+            products={selectedProducts}
+            stepLabel={tryOnStepLabel}
+            imaginedAngles={imaginedAngles}
+            activeView={activeStageView}
+            onViewChange={handleStageViewChange}
+            onProductDrop={handleProductDrop}
+            uploadControl={<PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} />}
+            recordControl={
+              <StyleRequestRecorder
+                variant="mic"
+                recorder={recorder}
+                idToken={auth.idToken}
+                onParsed={setStyleRequest}
+                onNeedSignIn={
+                  auth.isSignedIn ? undefined : () => aiRecommendationsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              />
+            }
+          />
+        </div>
+        <div className="fitting-room-queue-col">
+          <SelectedProduct
+            products={selectedProducts}
+            hasPhoto={Boolean(photo)}
+            isSignedIn={auth.isSignedIn}
+            onTryOn={handleTryOn}
+            onRemove={handleRemoveProduct}
+          />
+        </div>
       </div>
+
+      <div className="fitting-room-heading fitting-room-section-heading">
+        <h2>Virtual Fitting Room</h2>
+        <p>Your closet and the rack. Press "Try It On" or drag a piece onto the Stage; the X removes it from this page.</p>
+      </div>
+
+      <ClosetTray
+        items={likedItems.filter((item) => !hiddenIds.includes(item.id))}
+        savedLooks={savedLooks}
+        isSignedIn={auth.isSignedIn}
+        boards={boards}
+        onBoardsChange={onBoardsChange}
+        selectedIds={selectedProducts.map((product) => product.id)}
+        onToggleItem={handleToggleProduct}
+        onTryLook={handleTryLook}
+        onRemoveItem={hideFromFittingRoom}
+      />
 
       <div className="fitting-room-shop">
         <div className="fitting-room-shop-toolbar">
@@ -552,12 +617,22 @@ export default function FittingRoomPage({
           </p>
         )}
 
+        {hiddenIds.length > 0 && (
+          <p className="style-search-active-term">
+            {hiddenIds.length} piece{hiddenIds.length === 1 ? "" : "s"} removed from the Fitting Room —{" "}
+            <button type="button" className="style-search-clear" onClick={showHiddenAgain}>
+              show them again
+            </button>
+          </p>
+        )}
+
         <ProductGrid
           products={filteredProducts}
           selectedProductIds={selectedProducts.map((product) => product.id)}
           favoriteIds={favoriteIds}
           onSelectProduct={handleToggleProduct}
           onToggleFavorite={onToggleFavorite}
+          onRemoveProduct={hideFromFittingRoom}
           emptyMessageTitle="No products in this category yet."
           emptyMessageBody="Try selecting a different filter above, or a different search term."
         />
@@ -619,9 +694,16 @@ export default function FittingRoomPage({
           <div className="ai-recommendations-controls">
             <GoogleSignInButton auth={auth} />
 
-            {auth.isSignedIn && (
-              <StyleRequestRecorder recorder={recorder} idToken={auth.idToken} onParsed={setStyleRequest} />
-            )}
+            {/* The voice recorder now lives above the Stage (the round mic);
+                this just shows what it understood. */}
+            {auth.isSignedIn &&
+              (styleRequest ? (
+                <p className="style-request-status">
+                  <strong>Your request:</strong> "{styleRequest.rawTranscript || styleRequest.occasion}"
+                </p>
+              ) : (
+                <p className="style-request-status">Use the mic above the Stage (Record your style request) or LookBuilder to say what you're after.</p>
+              ))}
 
             {auth.isSignedIn && (
               <button
@@ -649,6 +731,9 @@ export default function FittingRoomPage({
               result={lookResult}
               error={lookError}
               onSaveLook={handleSaveLook}
+              boards={boards}
+              onBoardsChange={onBoardsChange}
+              onTryLook={handleTryLook}
               shop={auth.isSignedIn ? { idToken: auth.idToken, styleRequest, savedIds: favoriteIds, onToggleSave: onToggleExternalItem } : null}
             />
           </div>

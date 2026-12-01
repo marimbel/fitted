@@ -21,7 +21,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../services/apiClient.js";
 import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
-import { saveSession, loadSession, clearSession } from "../services/authSession.js";
+import { saveSession, loadSession, clearSession, tokenExpiresAt } from "../services/authSession.js";
 
 const PHOTOS_SCOPE = "https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
 
@@ -30,6 +30,9 @@ export function useGoogleAuth() {
   const [profile, setProfile] = useState(null); // { uid, email, name, picture }
   const [accessToken, setAccessToken] = useState(null);
   const tokenClientRef = useRef(null);
+  // Shown by GoogleSignInButton after a sign-in ran out, e.g.
+  // "Your Google sign-in expired. Please sign in again."
+  const [sessionNotice, setSessionNotice] = useState(null);
 
   const clientId = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID;
 
@@ -57,6 +60,43 @@ export function useGoogleAuth() {
     }
   }, [idToken, profile, accessToken]);
 
+  // ---- Expiry ----
+  // Google ID tokens last one hour. When this one runs out (a timer set
+  // for its `exp`), or the backend rejects it with 401 (apiClient.js
+  // fires "fitted:auth-expired"), sign out so the UI shows the sign-in
+  // button again with a short explanation, then ask Google to sign the
+  // user back in quietly (One Tap; it only appears if Google can do it).
+  const expireSession = useCallback(() => {
+    setIdToken(null);
+    setProfile(null);
+    setAccessToken(null);
+    clearSession();
+    setSessionNotice("Your Google sign-in expired (they last an hour). Please sign in again.");
+    logEvent("sign_in_expired", {});
+    try {
+      window.google?.accounts?.id?.prompt();
+    } catch {
+      // One Tap unavailable -- the sign-in button is right there
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!idToken) return undefined;
+    const msLeft = tokenExpiresAt(idToken) - Date.now();
+    if (msLeft <= 0) {
+      expireSession();
+      return undefined;
+    }
+    if (!Number.isFinite(msLeft)) return undefined;
+    const timerId = setTimeout(expireSession, Math.min(msLeft, 2 ** 31 - 1));
+    return () => clearTimeout(timerId);
+  }, [idToken, expireSession]);
+
+  useEffect(() => {
+    window.addEventListener("fitted:auth-expired", expireSession);
+    return () => window.removeEventListener("fitted:auth-expired", expireSession);
+  }, [expireSession]);
+
   // ---- Wait for Google's script ----
   // app.html / login.html load https://accounts.google.com/gsi/client
   // with `async defer`, so React often mounts BEFORE window.google
@@ -73,7 +113,10 @@ export function useGoogleAuth() {
     function initializeGoogle() {
       window.google.accounts.id.initialize({
         client_id: clientId,
+        // Lets One Tap sign a returning user straight back in after expiry.
+        auto_select: true,
         callback: async (response) => {
+          setSessionNotice(null);
           setIdToken(response.credential);
           // Ask the backend to verify the token and send back the
           // trusted profile, rather than trusting whatever we decode
@@ -149,6 +192,7 @@ export function useGoogleAuth() {
   // Google or from Firebase -- the backend accepts either
   // (middleware/verifyAuthToken.js).
   function adoptSession({ idToken: newIdToken, profile: newProfile }) {
+    setSessionNotice(null);
     setIdToken(newIdToken);
     setProfile(newProfile);
   }
@@ -158,6 +202,9 @@ export function useGoogleAuth() {
     setProfile(null);
     setAccessToken(null);
     clearSession();
+    setSessionNotice(null);
+    // Don't let One Tap sign them straight back in after a deliberate sign-out.
+    window.google?.accounts?.id?.disableAutoSelect?.();
   }
 
   return {
@@ -170,5 +217,6 @@ export function useGoogleAuth() {
     requestPhotosAccess,
     adoptSession,
     signOut,
+    sessionNotice,
   };
 }

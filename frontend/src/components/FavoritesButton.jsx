@@ -15,8 +15,8 @@ export default function FavoritesButton({ isFavorite, onToggle }) {
       className={`favorites-btn${isFavorite ? " is-favorite" : ""}`}
       onClick={onToggle}
       aria-pressed={isFavorite}
-      aria-label={isFavorite ? "Remove from My Looks" : "Save to My Looks"}
-      title={isFavorite ? "Remove from My Looks" : "Save to My Looks"}
+      aria-label={isFavorite ? "Remove from My Closet" : "Save to My Closet"}
+      title={isFavorite ? "Remove from My Closet" : "Save to My Closet"}
     >
       {/* Simple inline heart icon so no extra image asset is needed */}
       <svg width="18" height="18" viewBox="0 0 24 24" fill={isFavorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">

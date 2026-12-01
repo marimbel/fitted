@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem, readItemsMap, writeItemsMap, readRemovedIds, clearRemovedIds, readBoards, writeBoards } from "./services/closetStorage.js";
+import { readClosetIds, writeClosetIds, readInspirationItems, saveExternalItem, readItemsMap, writeItemsMap, readRemovedIds, clearRemovedIds, readBoards, writeBoards, takePendingTryOn } from "./services/closetStorage.js";
 import { fetchServerCloset, saveServerCloset, mergeClosets } from "./services/closetSync.js";
 import { PRODUCTS } from "./data/products.js";
 import Navbar from "./components/Navbar.jsx";
@@ -89,6 +89,24 @@ export default function App() {
   function handleRemoveSelectedProduct(product) {
     setSelectedProducts((current) => current.filter((item) => item.id !== product.id));
   }
+
+  // "Try this look" (Fitting Room closet): replace the queue with every
+  // piece of a saved look at once.
+  function handleSetSelectedProducts(products) {
+    setSelectedProducts(products);
+    if (products.length) setSelectedProduct(products[products.length - 1]);
+  }
+
+  // Items sent from the Inspiration page's "Try it on" button (it can't
+  // reach React state, so it leaves them in localStorage -- see
+  // closetStorage.takePendingTryOn). Read once, on first load.
+  useEffect(() => {
+    const pending = takePendingTryOn();
+    if (pending.length === 0) return;
+    setInspirationItems(readInspirationItems());
+    setSelectedProducts((current) => [...current, ...pending.filter((item) => !current.some((c) => c.id === item.id))]);
+    setSelectedProduct(pending[pending.length - 1]);
+  }, []);
 
   // Google Photos imports (each one Gemini-analyzed) -- lifted here,
   // not local to either page that touches it, so the dedicated Google
@@ -180,6 +198,53 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [favoriteIds, inspirationItems, boards, auth.isSignedIn, auth.idToken]);
 
+  // Saved AI looks (Firestore users/{uid}/savedLooks). Lifted here, not
+  // kept inside My Looks, so the Fitting Room's closet can show them too
+  // and a look saved there appears in both places right away.
+  const [savedLooks, setSavedLooks] = useState([]);
+  const [savedLooksStatus, setSavedLooksStatus] = useState("idle"); // idle | loading | done | error
+
+  useEffect(() => {
+    if (!auth.isSignedIn || !auth.idToken) {
+      setSavedLooks([]);
+      setSavedLooksStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setSavedLooksStatus("loading");
+    apiFetch("/api/looks/saved", { idToken: auth.idToken })
+      .then(({ looks }) => {
+        if (cancelled) return;
+        setSavedLooks(Array.isArray(looks) ? looks : []);
+        setSavedLooksStatus("done");
+      })
+      .catch(() => {
+        if (!cancelled) setSavedLooksStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.isSignedIn, auth.idToken]);
+
+  // Save one generated look; returns the saved look (with its Firestore
+  // id) so the caller can show "Saved" and offer "+ Add to board".
+  async function handleSaveLook(look) {
+    const { id } = await apiFetch("/api/looks/saved", {
+      idToken: auth.idToken,
+      method: "POST",
+      body: JSON.stringify({ look }),
+    });
+    const saved = { ...look, id, savedAt: new Date().toISOString() };
+    setSavedLooks((current) => [saved, ...current]);
+    trackEvent({ category: "Engagement", action: "Saved Look", label: "My Closet" });
+    return saved;
+  }
+
+  async function handleRemoveLook(id) {
+    await apiFetch(`/api/looks/saved/${id}`, { idToken: auth.idToken, method: "DELETE" });
+    setSavedLooks((current) => current.filter((look) => look.id !== id));
+  }
+
   function handleToggleFavorite(product) {
     const willFavorite = !favoriteIds.includes(product.id);
     setFavoriteIds((currentIds) =>
@@ -227,12 +292,17 @@ export default function App() {
                 selectedProducts={selectedProducts}
                 onToggleSelectedProduct={handleToggleSelectedProduct}
                 onRemoveSelectedProduct={handleRemoveSelectedProduct}
+                onSetSelectedProducts={handleSetSelectedProducts}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
                 likedItems={likedItems}
                 onToggleExternalItem={handleToggleExternalItem}
                 auth={auth}
                 photoAnalyses={photoAnalyses}
+                boards={boards}
+                onBoardsChange={setBoards}
+                savedLooks={savedLooks}
+                onSaveLook={handleSaveLook}
               />
             }
           />
@@ -244,9 +314,12 @@ export default function App() {
                 status={shopStatus}
                 error={shopError}
                 selectedProduct={selectedProduct}
-                onSelectProduct={setSelectedProduct}
+                selectedProductIds={selectedProducts.map((item) => item.id)}
+                onSelectProduct={handleToggleSelectedProduct}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
+                auth={auth}
+                closetItems={likedItems}
               />
             }
           />
@@ -269,12 +342,17 @@ export default function App() {
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
                 selectedProduct={selectedProduct}
-                onSelectProduct={setSelectedProduct}
+                selectedProductIds={selectedProducts.map((item) => item.id)}
+                onSelectProduct={handleToggleSelectedProduct}
+                onTryLook={handleSetSelectedProducts}
                 auth={auth}
                 shopProducts={shopProducts}
                 inspirationItems={inspirationItems}
                 boards={boards}
                 onBoardsChange={setBoards}
+                savedLooks={savedLooks}
+                savedLooksStatus={savedLooksStatus}
+                onRemoveLook={handleRemoveLook}
               />
             }
           />

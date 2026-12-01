@@ -29,8 +29,11 @@ import FavoritesButton from "./FavoritesButton.jsx";
  *                      the card is dropped onto the Stage
  *   onToggleFavorite - event handler, called when the heart icon or the
  *                      "Add to Closet" button is clicked
+ *   onRemove         - optional: when given (the Fitting Room), an X in the
+ *                      top-right corner hides this card from the Fitting
+ *                      Room, and the heart moves to the top-left corner
  */
-export default function ProductCard({ product, isSelected, isFavorite, onSelect, onToggleFavorite }) {
+export default function ProductCard({ product, isSelected, isFavorite, onSelect, onToggleFavorite, onRemove }) {
   return (
     <div
       className={`product-card${isSelected ? " is-selected" : ""}`}
@@ -42,10 +45,15 @@ export default function ProductCard({ product, isSelected, isFavorite, onSelect,
     >
       <div className="product-card-image">
         <img src={product.image} alt={product.name} />
-        <div className="product-card-favorite">
+        <div className={`product-card-favorite${onRemove ? " is-left" : ""}`}>
           <FavoritesButton isFavorite={isFavorite} onToggle={onToggleFavorite} />
         </div>
-        {isSelected && <span className="product-card-badge">Selected</span>}
+        {onRemove && (
+          <button type="button" className="product-card-remove" onClick={onRemove} aria-label={`Remove ${product.name} from the Fitting Room`} title="Remove from the Fitting Room">
+            &times;
+          </button>
+        )}
+        {isSelected && <span className="product-card-badge">In the Fitting Room</span>}
       </div>
 
       <div className="product-card-body">
@@ -54,7 +62,7 @@ export default function ProductCard({ product, isSelected, isFavorite, onSelect,
         <div className="product-card-footer">
           <span className="product-card-price">${product.price}</span>
           <button type="button" className="btn-fitted btn-outline btn-sm" onClick={onSelect}>
-            {isSelected ? "Selected" : "Select"}
+            {isSelected ? "✓ Trying On" : "Try It On"}
           </button>
         </div>
         <button

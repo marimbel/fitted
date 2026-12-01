@@ -26,11 +26,15 @@ export async function requestTryOn({ idToken, photo, product }) {
   }
 
   try {
+    // Phone photos, and the full-size PNGs Vertex AI returns (which become
+    // the next item's input when several pieces are layered), can be over
+    // the server's request limit -- shrink to a JPEG of at most 1600px first.
+    const personImage = await shrinkDataUrl(photo);
     const { imageBase64, mimeType } = await apiFetch("/api/try-on", {
       idToken,
       method: "POST",
       body: JSON.stringify({
-        personImageBase64: toBase64Body(photo),
+        personImageBase64: toBase64Body(personImage),
         productImageUrl: product.image,
       }),
     });
@@ -54,13 +58,14 @@ export async function requestImaginedAngle({ idToken, frontImageDataUrl, angle }
     throw new Error("A real try-on result is required before imagining another angle");
   }
 
+  const smallFront = await shrinkDataUrl(frontImageDataUrl);
   try {
     const { imageBase64, mimeType } = await apiFetch("/api/try-on/imagine-angle", {
       idToken,
       method: "POST",
       body: JSON.stringify({
-        frontImageBase64: toBase64Body(frontImageDataUrl),
-        mimeType: mimeTypeFromDataUrl(frontImageDataUrl),
+        frontImageBase64: toBase64Body(smallFront),
+        mimeType: mimeTypeFromDataUrl(smallFront),
         angle,
       }),
     });
@@ -84,4 +89,28 @@ function toBase64Body(dataUrl) {
 function mimeTypeFromDataUrl(dataUrl) {
   const match = /^data:([^;,]+)/.exec(dataUrl);
   return match ? match[1] : "image/png";
+}
+
+/**
+ * Redraws an image data URL on a canvas at most `maxSide` pixels on its
+ * longest side and re-encodes it as JPEG, so uploads stay small. Returns
+ * the original if it can't be decoded (the server then decides).
+ */
+export function shrinkDataUrl(dataUrl, maxSide = 1600, quality = 0.9) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#ffffff"; // JPEG has no transparency
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    image.onerror = () => resolve(dataUrl);
+    image.src = dataUrl;
+  });
 }

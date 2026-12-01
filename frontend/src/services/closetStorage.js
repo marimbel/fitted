@@ -118,3 +118,41 @@ export function writeBoards(boards) {
     // Storage full or blocked (private mode): boards just won't persist.
   }
 }
+
+// ---------------------------------------------------------------------
+// Try-on hand-off: the Inspiration page (plain HTML/JS) can't reach the
+// React app's state, so its "Try it on" button leaves the item here and
+// opens the Fitting Room, which picks it up once on load (App.jsx) and
+// puts it in the try-on queue.
+// ---------------------------------------------------------------------
+const TRYON_QUEUE_KEY = "fitted.tryon.queue";
+
+/** Items waiting to be tried on (and forget them, so it only happens once). */
+export function takePendingTryOn() {
+  const items = readJson(TRYON_QUEUE_KEY, []);
+  try {
+    window.localStorage.removeItem(TRYON_QUEUE_KEY);
+  } catch {
+    // ignore
+  }
+  return Array.isArray(items) ? items.filter((item) => item && item.id && item.image) : [];
+}
+
+// ---------------------------------------------------------------------
+// Pieces the user removed from the Fitting Room with the X on a card.
+// Only hides them there: they stay in the Shop, catalog and My Closet.
+// ---------------------------------------------------------------------
+const HIDDEN_KEY = "fitted.fittingroom.hidden";
+
+export function readHiddenIds() {
+  const ids = readJson(HIDDEN_KEY, []);
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function writeHiddenIds(ids) {
+  try {
+    window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids));
+  } catch {
+    // storage full or blocked -- hidden cards just come back on reload
+  }
+}

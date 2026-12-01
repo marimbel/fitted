@@ -246,6 +246,17 @@
               <button type="button" class="btn-fitted btn-dark" id="itemModalAdd">Add to My Closet</button>
               <button type="button" class="item-heart" id="itemModalHeart" aria-pressed="false" aria-label="Save to My Closet">&#9825;</button>
             </div>
+            <button type="button" class="btn-fitted btn-outline item-modal-tryon" id="itemModalTryOn">Try it on in the Fitting Room</button>
+            <!-- Boards: filled in by js/inspiration.js from the same
+                 localStorage key the React app uses (fitted.closet.boards). -->
+            <div class="item-modal-boards" id="itemModalBoards">
+              <p class="item-modal-boards-label">Add to a board</p>
+              <div class="item-modal-board-list" id="itemModalBoardList"></div>
+              <form class="item-modal-board-new" id="itemModalBoardForm">
+                <input type="text" id="itemModalBoardName" maxlength="40" placeholder="New board name" aria-label="New board name" />
+                <button type="submit">Add</button>
+              </form>
+            </div>
             <a href="/app.html#/my-looks" class="item-modal-link">View My Closet &rarr;</a>
             <p class="item-modal-fineprint">
               Inspiration photo &mdash; the price is an estimate for this kind of piece, not a store listing.

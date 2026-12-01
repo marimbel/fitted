@@ -603,6 +603,68 @@
   border-color: #b0523f;
 }
 
+/* "Try it on in the Fitting Room" + boards (inspiration.js) */
+.item-modal-tryon {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  margin-bottom: var(--space-sm);
+}
+
+.item-modal-boards {
+  margin-bottom: var(--space-sm);
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.item-modal-boards-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.item-modal-board-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.item-modal-board-option {
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.item-modal-boards-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.item-modal-board-new {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.item-modal-board-new input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+.item-modal-board-new button {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--color-dark);
+  background: var(--color-dark);
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
 .item-modal-link {
   font-size: 0.85rem;
   color: var(--color-text);

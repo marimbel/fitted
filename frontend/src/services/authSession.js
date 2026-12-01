@@ -87,14 +87,25 @@ export function clearSession() {
  * would be rejected by the very first real API call.
  */
 function isTokenExpired(idToken) {
+  const expiresAt = tokenExpiresAt(idToken);
+  return expiresAt === 0 || Date.now() >= expiresAt;
+}
+
+/**
+ * When the ID token expires, in milliseconds since 1970 (Google ID
+ * tokens last one hour). Infinity if it has no `exp`; 0 if it can't be
+ * read at all. useGoogleAuth.js uses this to sign the user out the
+ * moment the token runs out, instead of letting the page keep showing
+ * "Signed in" while every API call fails.
+ */
+export function tokenExpiresAt(idToken) {
   try {
     const payloadBase64 = idToken.split(".")[1];
     const payloadJson = atob(payloadBase64.replace(/-/g, "+").replace(/_/g, "/"));
     const payload = JSON.parse(payloadJson);
-    if (!payload.exp) return false;
-    return Date.now() >= payload.exp * 1000;
+    return payload.exp ? payload.exp * 1000 : Infinity;
   } catch {
     // If we can't even parse it, treat it as expired/invalid.
-    return true;
+    return 0;
   }
 }
