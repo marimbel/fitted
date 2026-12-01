@@ -22,7 +22,10 @@ import { consumeDailyQuota } from "../services/usageLimits.js";
 
 // Shop the Look runs per user per UTC day (each uses up to 3 Google
 // Shopping searches from the shared SerpApi quota).
-const SHOP_LOOK_DAILY_LIMIT = Number(process.env.SHOP_LOOK_DAILY_LIMIT) || 6;
+// Every generated look now runs Shop the Look automatically (3 per
+// generation), so the limit allows about 6 generations a day. Repeated
+// pieces are free: shoppingSearchService caches each query for 6 hours.
+const SHOP_LOOK_DAILY_LIMIT = Number(process.env.SHOP_LOOK_DAILY_LIMIT) || 18;
 
 const router = Router();
 

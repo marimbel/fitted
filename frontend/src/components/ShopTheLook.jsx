@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { requestShopTheLook } from "../services/shopTheLookService.js";
 import { trackEvent } from "../services/analytics.js";
 
@@ -20,8 +20,12 @@ import { trackEvent } from "../services/analytics.js";
  *   idToken       - signed-in user's token
  *   savedIds      - ids already in My Closet (to fill the hearts)
  *   onToggleSave  - (item) => void, add/remove a product in My Closet
+ *   autoRun       - start searching as soon as the look appears (no click
+ *                   needed), so every generated look shows real products
+ *   startDelayMs  - wait this long before an autoRun, so three looks don't
+ *                   all hit Google Shopping and Gemini at the same instant
  */
-export default function ShopTheLook({ look, styleRequest, idToken, savedIds = [], onToggleSave }) {
+export default function ShopTheLook({ look, styleRequest, idToken, savedIds = [], onToggleSave, autoRun = false, startDelayMs = 0 }) {
   const [status, setStatus] = useState("idle");
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -34,12 +38,26 @@ export default function ShopTheLook({ look, styleRequest, idToken, savedIds = []
       const data = await requestShopTheLook({ idToken, look, styleRequest });
       setResult(data);
       setStatus("done");
-      trackEvent({ category: "Shop the Look", action: "Ran Shop the Look", label: look.name });
+      trackEvent({ category: "Shop the Look", action: autoRun ? "Auto-ran Shop the Look" : "Ran Shop the Look", label: look.name || look.title });
     } catch (err) {
       setError(err.message);
       setStatus("error");
     }
   }
+
+  // autoRun: search once when this look first appears. The ref makes sure
+  // it fires only once per look (React may run effects twice in dev).
+  const hasAutoRun = useRef(false);
+  useEffect(() => {
+    if (!autoRun || !idToken || hasAutoRun.current) return undefined;
+    const timerId = setTimeout(() => {
+      if (hasAutoRun.current) return;
+      hasAutoRun.current = true; // set when it actually starts, so a cancelled timer can be re-armed
+      handleShop();
+    }, startDelayMs);
+    return () => clearTimeout(timerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun, idToken]);
 
   if (!idToken) return null;
 
@@ -47,7 +65,7 @@ export default function ShopTheLook({ look, styleRequest, idToken, savedIds = []
     return (
       <div className="shop-look">
         <button type="button" className="btn-fitted btn-dark btn-sm" onClick={handleShop}>
-          Shop this look
+          {status === "error" ? "Try the real-product search again" : autoRun ? "Finding real products…" : "Shop this look"}
         </button>
         {status === "error" && <p className="style-request-error">{error}</p>}
       </div>
