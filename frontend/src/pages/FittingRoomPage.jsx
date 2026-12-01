@@ -25,6 +25,7 @@ import { useVoiceRecorder } from "../hooks/useVoiceRecorder.js";
 import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
 import { readHiddenIds, writeHiddenIds } from "../services/closetStorage.js";
+import { searchKeywords, productMatches } from "../utils/styleSearch.js";
 
 /**
  * FittingRoomPage.jsx
@@ -186,14 +187,16 @@ export default function FittingRoomPage({
   // user has signed in or imported a photo.
   const [lookBuilderResult, setLookBuilderResult] = useState(null);
 
-  const filteredProducts = useMemo(() => {
+  const { products: filteredProducts, searchMissed, keywords: searchWords } = useMemo(() => {
     const visible = PRODUCTS.filter((product) => !hiddenIds.includes(product.id));
     const byCategory = activeCategory === "All" ? visible : visible.filter((product) => product.category === activeCategory);
-    const term = styleSearchTerm.trim().toLowerCase();
-    if (!term) return byCategory;
-    return byCategory.filter(
-      (product) => product.name.toLowerCase().includes(term) || product.category.toLowerCase().includes(term)
-    );
+    // A typed or spoken request searches by its keywords (utils/styleSearch.js),
+    // not the whole sentence. No match at all -> show everything, flagged
+    // by searchMissed so the grid explains instead of going empty.
+    const keywords = searchKeywords(styleSearchTerm);
+    if (keywords.length === 0) return { products: byCategory, searchMissed: false, keywords };
+    const matches = byCategory.filter((product) => productMatches(product, keywords));
+    return matches.length > 0 ? { products: matches, searchMissed: false, keywords } : { products: byCategory, searchMissed: true, keywords };
   }, [activeCategory, styleSearchTerm, hiddenIds]);
 
   // Queuing/dequeuing a product clears whatever try-on result is
@@ -608,9 +611,12 @@ export default function FittingRoomPage({
           </button>
         </div>
 
-        {styleSearchTerm && (
+        {styleSearchTerm && searchWords.length > 0 && (
           <p className="style-search-active-term">
-            Showing results for "{styleSearchTerm}" —{" "}
+            {searchMissed
+              ? `Nothing on the rack matches "${searchWords.join(", ")}", so here's everything. Find Similar Styles searches real stores for it.`
+              : `Showing pieces for "${searchWords.join(", ")}"`}{" "}
+            —{" "}
             <button type="button" className="style-search-clear" onClick={() => setStyleSearchTerm("")}>
               clear
             </button>
