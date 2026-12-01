@@ -12,6 +12,7 @@ import ExploreStyleModal from "../components/ExploreStyleModal.jsx";
 import LookBuilderModal from "../components/LookBuilderModal.jsx";
 import FindSimilarModal from "../components/FindSimilarModal.jsx";
 import AgentTracePanel from "../components/AgentTracePanel.jsx";
+import ClosetTray from "../components/ClosetTray.jsx";
 import { generateLooksLive } from "../services/agentStream.js";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
@@ -20,7 +21,6 @@ import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js"
 import { requestTextStyleRequest } from "../services/styleRequestService.js";
 import { requestStyleScoutByArchetype } from "../services/styleScoutService.js";
 import { savePreferences } from "../services/profileService.js";
-import { apiFetch } from "../services/apiClient.js";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder.js";
 import { trackEvent } from "../services/analytics.js";
 import { logEvent, logError } from "../services/logger.js";
@@ -60,6 +60,14 @@ import { logEvent, logError } from "../services/logger.js";
  *   photoAnalyses                 - photos imported from the Google
  *                                    Photos tab (GooglePhotosPage.jsx),
  *                                    each already analyzed by Gemini
+ *   likedItems                    - everything in My Closet (any source)
+ *   boards, onBoardsChange        - the user's named boards
+ *   savedLooks, onSaveLook        - saved AI looks (Firestore), shared with My Looks
+ *   onSetSelectedProducts         - (products) => void, replace the queue
+ *                                    ("Try this look")
+ *
+ * "My Closet" (ClosetTray.jsx) sits right under the Stage, so saved
+ * pieces, saved looks and boards can be tried on without leaving the page.
  *
  * There are now FOUR ways to arrive at a `styleRequest` for the agent
  * pipeline to generate looks from -- record your voice
@@ -83,6 +91,11 @@ export default function FittingRoomPage({
   onToggleExternalItem,
   auth,
   photoAnalyses,
+  boards = [],
+  onBoardsChange = () => {},
+  savedLooks = [],
+  onSaveLook = async () => null,
+  onSetSelectedProducts = () => {},
 }) {
   const [activeCategory, setActiveCategory] = useState("All");
 
@@ -191,9 +204,18 @@ export default function FittingRoomPage({
   // onProductDrop) is an alternative to clicking "Select" -- the drag
   // payload is just the product id, so it's resolved back to a real
   // product object here before queuing it the same way a click would.
+  // Closet pieces (ClosetTray) use the same payload, so look in both the
+  // catalog and the closet.
   function handleProductDrop(productId) {
-    const product = PRODUCTS.find((item) => item.id === productId);
+    const product = PRODUCTS.find((item) => item.id === productId) || likedItems.find((item) => item.id === productId);
     if (product) handleToggleProduct(product);
+  }
+
+  // "Try this look" in the closet: queue every piece of the look at once.
+  function handleTryLook(products) {
+    onSetSelectedProducts(products);
+    resetStageResult();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Chains one real Virtual Try-On call per queued item: the first
@@ -326,20 +348,15 @@ export default function FittingRoomPage({
     }
   }
 
+  // Saving goes through App.jsx (onSaveLook) so the look shows up in My
+  // Looks and in the closet below the Stage straight away. Returns the
+  // saved look (or null) so LookResultsPanel can show "Saved".
   async function handleSaveLook(look) {
     try {
-      await apiFetch("/api/looks/saved", {
-        idToken: auth.idToken,
-        method: "POST",
-        body: JSON.stringify({ look }),
-      });
-      trackEvent({ category: "Engagement", action: "Saved Look", label: "My Looks" });
+      return await onSaveLook(look);
     } catch (err) {
-      // A failed save here is non-critical to the rest of the page —
-      // the look is still visible in the results panel either way —
-      // but it's still worth a log entry to notice if this starts
-      // failing often.
       logError("look_save_failed", err);
+      return null;
     }
   }
 
@@ -535,6 +552,17 @@ export default function FittingRoomPage({
         />
       </div>
 
+      <ClosetTray
+        items={likedItems}
+        savedLooks={savedLooks}
+        isSignedIn={auth.isSignedIn}
+        boards={boards}
+        onBoardsChange={onBoardsChange}
+        selectedIds={selectedProducts.map((product) => product.id)}
+        onToggleItem={handleToggleProduct}
+        onTryLook={handleTryLook}
+      />
+
       <div className="fitting-room-shop">
         <div className="fitting-room-shop-toolbar">
           <CategoryFilter categories={CATEGORIES} activeCategory={activeCategory} onChange={setActiveCategory} />
@@ -649,6 +677,9 @@ export default function FittingRoomPage({
               result={lookResult}
               error={lookError}
               onSaveLook={handleSaveLook}
+              boards={boards}
+              onBoardsChange={onBoardsChange}
+              onTryLook={handleTryLook}
               shop={auth.isSignedIn ? { idToken: auth.idToken, styleRequest, savedIds: favoriteIds, onToggleSave: onToggleExternalItem } : null}
             />
           </div>

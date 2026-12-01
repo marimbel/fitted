@@ -1696,3 +1696,159 @@
 .shop-look-card .find-similar-card-title {
   font-size: 0.8rem;
 }
+
+/* ===================================================================
+   My Closet in the Fitting Room (ClosetTray.jsx): saved pieces, saved
+   looks and boards right under the Stage, ready to try on.
+   =================================================================== */
+.closet-tray {
+  margin: var(--space-md) 0;
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+}
+
+.closet-tray-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-bottom: var(--space-sm);
+}
+
+.closet-tray-head h2 {
+  margin: 0;
+}
+
+.closet-tray-head p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+.closet-tray-link {
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.closet-tray-link:hover {
+  text-decoration: underline;
+}
+
+/* Small cards that wrap (not a horizontal scroller), so the
+   "+ Add to board" menu under each one is never clipped. */
+.closet-tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-sm);
+}
+
+/* Each cell stacks the card and its "+ Add to board" link; the card
+   stretches so cards in a row line up. */
+.closet-tray-item-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.closet-tray-item {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  overflow: hidden;
+  cursor: grab; /* draggable onto the Stage, like ProductCard */
+  transition: border-color 0.2s ease;
+}
+
+.closet-tray-item:hover,
+.closet-tray-item.is-selected {
+  border-color: var(--color-text);
+}
+
+.closet-tray-item img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background-color: #ffffff;
+}
+
+.closet-tray-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  flex: 1;
+}
+
+.closet-tray-item-body .btn-fitted {
+  margin-top: auto;
+}
+
+.closet-tray-item-name {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.closet-tray-item-price {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.closet-tray-subhead {
+  margin: var(--space-md) 0 var(--space-sm);
+  font-size: 1rem;
+}
+
+.closet-tray-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-sm);
+}
+
+.closet-tray-look {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+}
+
+.closet-tray-look-name {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.closet-tray-look-thumbs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.closet-tray-look-thumbs img {
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+}
+
+/* Save / Try / Add to board under each generated look */
+.look-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

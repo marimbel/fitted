@@ -30,6 +30,41 @@ export function makeBoard(name) {
 }
 
 /**
+ * The board changes My Looks and the Fitting Room both need, in one
+ * place. Each one builds a NEW boards array (never mutates the old one)
+ * and hands it to onChange, so React sees the change and re-renders.
+ *
+ *   const actions = boardActions(boards, onBoardsChange);
+ *   actions.create("Date Night", { listKey: "itemIds", id: "p05" });
+ */
+export function boardActions(boards, onChange) {
+  return {
+    // New board; optionally put one item or look on it straight away.
+    // Returns the new board so the caller can switch to it.
+    create(name, firstEntry) {
+      const board = makeBoard(name);
+      if (firstEntry) board[firstEntry.listKey] = [firstEntry.id];
+      onChange([...boards, board]);
+      return board;
+    },
+    rename(boardId, name) {
+      onChange(boards.map((b) => (b.id === boardId ? { ...b, name: name.trim().slice(0, 40) } : b)));
+    },
+    remove(boardId) {
+      onChange(boards.filter((b) => b.id !== boardId));
+    },
+    // Add the id to the board if it isn't there yet, otherwise remove it.
+    toggle(boardId, listKey, id) {
+      onChange(
+        boards.map((b) =>
+          b.id !== boardId ? b : { ...b, [listKey]: b[listKey].includes(id) ? b[listKey].filter((x) => x !== id) : [...b[listKey], id] }
+        )
+      );
+    },
+  };
+}
+
+/**
  * Props:
  *   boards        - all boards
  *   activeBoardId - null for "All saved", or a board id

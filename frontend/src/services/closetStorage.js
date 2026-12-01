@@ -118,3 +118,22 @@ export function writeBoards(boards) {
     // Storage full or blocked (private mode): boards just won't persist.
   }
 }
+
+// ---------------------------------------------------------------------
+// Try-on hand-off: the Inspiration page (plain HTML/JS) can't reach the
+// React app's state, so its "Try it on" button leaves the item here and
+// opens the Fitting Room, which picks it up once on load (App.jsx) and
+// puts it in the try-on queue.
+// ---------------------------------------------------------------------
+const TRYON_QUEUE_KEY = "fitted.tryon.queue";
+
+/** Items waiting to be tried on (and forget them, so it only happens once). */
+export function takePendingTryOn() {
+  const items = readJson(TRYON_QUEUE_KEY, []);
+  try {
+    window.localStorage.removeItem(TRYON_QUEUE_KEY);
+  } catch {
+    // ignore
+  }
+  return Array.isArray(items) ? items.filter((item) => item && item.id && item.image) : [];
+}

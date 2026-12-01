@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import ProductCard from "../components/ProductCard.jsx";
-import { BoardBar, BoardPicker, makeBoard } from "../components/ClosetBoards.jsx";
+import { BoardBar, BoardPicker, boardActions } from "../components/ClosetBoards.jsx";
 import { PRODUCTS } from "../data/products.js";
-import { apiFetch } from "../services/apiClient.js";
 
 /**
  * MyLooksPage.jsx
@@ -18,18 +17,18 @@ import { apiFetch } from "../services/apiClient.js";
  *      live Mock Shop API (Shop page, see App.jsx) -- so both are
  *      combined before filtering by id, otherwise a Mock Shop product
  *      favorited from Shop would silently vanish here.
- *   2. Project 2's saved AI-generated looks — these are persisted in
- *      Firestore (users/{uid}/savedLooks) rather than client state, so
- *      they survive a page refresh and are the same for the same
- *      Google account on any device. `auth` is the same object
- *      FittingRoomPage uses (lifted to App.jsx), so this page reads
- *      back looks saved under that same sign-in.
+ *   2. Project 2's saved AI-generated looks — persisted in Firestore
+ *      (users/{uid}/savedLooks), so they survive a refresh and follow the
+ *      Google account to any device. They're loaded once in App.jsx
+ *      (lifted state) and passed in as `savedLooks`, because the Fitting
+ *      Room's closet shows the same looks.
  *   3. Closet boards -- the user's own named boards ("Work Clothes",
  *      "Date Night"...). Pick a board tab to see only what's on it, and
  *      use "+ Add to board" under any item or look. `boards` lives in
  *      App.jsx (lifted state); every change goes through onBoardsChange.
  */
-export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedProduct, onSelectProduct, auth, shopProducts, inspirationItems = [], boards = [], onBoardsChange = () => {} }) {
+export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedProduct, onSelectProduct, auth, shopProducts, inspirationItems = [], boards = [], onBoardsChange = () => {}, savedLooks = [], savedLooksStatus: status = "idle", onRemoveLook = async () => {}, selectedProductIds = [], onTryLook = () => {} }) {
+  const navigate = useNavigate();
   // Which board tab is showing (null = everything saved).
   const [activeBoardId, setActiveBoardId] = useState(null);
   const activeBoard = boards.find((b) => b.id === activeBoardId) || null;
@@ -42,66 +41,28 @@ export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedPro
     (product, index, all) => favoriteIds.includes(product.id) && all.findIndex((other) => other.id === product.id) === index
   );
 
-  // --- Board event handlers: each builds a NEW boards array (never
-  // mutates the old one) so React sees the change and re-renders. ---
+  // Board changes (shared with the Fitting Room's closet, see ClosetBoards.boardActions).
+  const actions = boardActions(boards, onBoardsChange);
   function handleCreateBoard(name, firstEntry) {
-    const board = makeBoard(name);
-    if (firstEntry) board[firstEntry.listKey] = [firstEntry.id];
-    onBoardsChange([...boards, board]);
+    const board = actions.create(name, firstEntry);
     if (!firstEntry) setActiveBoardId(board.id);
   }
   function handleRenameBoard(boardId, name) {
-    onBoardsChange(boards.map((b) => (b.id === boardId ? { ...b, name: name.trim().slice(0, 40) } : b)));
+    actions.rename(boardId, name);
   }
   function handleDeleteBoard(boardId) {
-    onBoardsChange(boards.filter((b) => b.id !== boardId));
+    actions.remove(boardId);
     setActiveBoardId(null);
   }
-  // Add the id to the board if it isn't there yet, otherwise remove it.
   function handleToggleOnBoard(boardId, listKey, id) {
-    onBoardsChange(
-      boards.map((b) =>
-        b.id !== boardId ? b : { ...b, [listKey]: b[listKey].includes(id) ? b[listKey].filter((x) => x !== id) : [...b[listKey], id] }
-      )
-    );
+    actions.toggle(boardId, listKey, id);
   }
   const visibleProducts = activeBoard ? favoriteProducts.filter((p) => activeBoard.itemIds.includes(p.id)) : favoriteProducts;
 
 
-  const [savedLooks, setSavedLooks] = useState([]);
-  const [status, setStatus] = useState("idle"); // idle | loading | done | error
-
-  // Fetch saved looks once sign-in is available, and again any time the
-  // signed-in account changes (e.g. after sign-out/sign-in). This is a
-  // standard React "fetch on mount / on dependency change" effect.
-  useEffect(() => {
-    if (!auth?.isSignedIn) {
-      setSavedLooks([]);
-      return;
-    }
-
-    let cancelled = false;
-    setStatus("loading");
-    apiFetch("/api/looks/saved", { idToken: auth.idToken })
-      .then(({ looks }) => {
-        if (!cancelled) {
-          setSavedLooks(looks);
-          setStatus("done");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setStatus("error");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [auth?.isSignedIn, auth?.idToken]);
-
   async function handleRemoveLook(id) {
     try {
-      await apiFetch(`/api/looks/saved/${id}`, { idToken: auth.idToken, method: "DELETE" });
-      setSavedLooks((current) => current.filter((look) => look.id !== id));
+      await onRemoveLook(id);
     } catch {
       // Leave the list as-is — the user can try again.
     }
@@ -143,7 +104,7 @@ export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedPro
                 <div className="col-6 col-lg-4 col-xl-3" key={product.id}>
                   <ProductCard
                     product={product}
-                    isSelected={selectedProduct?.id === product.id}
+                    isSelected={selectedProductIds.includes(product.id) || selectedProduct?.id === product.id}
                     isFavorite={favoriteIds.includes(product.id)}
                     onSelect={() => onSelectProduct(product)}
                     onToggleFavorite={() => onToggleFavorite(product)}
@@ -178,7 +139,7 @@ export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedPro
                   const total = products.reduce((sum, p) => sum + p.price, 0);
                   return (
                     <div className="look-card" key={look.id}>
-                      <h4 className="h6">{look.name}</h4>
+                      <h4 className="h6">{look.name || look.title || "Saved look"}</h4>
                       <ul className="look-card-items">
                         {products.map((product) => (
                           <li key={product.id}>
@@ -195,6 +156,17 @@ export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedPro
                         onToggle={(boardId) => handleToggleOnBoard(boardId, "lookIds", look.id)}
                         onCreate={(name) => handleCreateBoard(name, { listKey: "lookIds", id: look.id })}
                       />
+                      <button
+                        type="button"
+                        className="btn-fitted btn-dark btn-sm mt-2 me-2"
+                        disabled={products.length === 0}
+                        onClick={() => {
+                          onTryLook(products);
+                          navigate("/");
+                        }}
+                      >
+                        Try on in the Fitting Room
+                      </button>
                       <button type="button" className="btn-fitted btn-outline btn-sm mt-2" onClick={() => handleRemoveLook(look.id)}>
                         Remove
                       </button>

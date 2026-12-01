@@ -21,7 +21,7 @@ import ProductGrid from "../components/ProductGrid.jsx";
  * reaching for a local data file: it's purely presentational, the same
  * "dumb component" pattern ProductCard already uses.
  */
-export default function ShopPage({ products, status, error, selectedProduct, onSelectProduct, favoriteIds, onToggleFavorite }) {
+export default function ShopPage({ products, status, error, selectedProduct, selectedProductIds, onSelectProduct, favoriteIds, onToggleFavorite }) {
   const [activeCategory, setActiveCategory] = useState("All");
 
   // Mock Shop's own catalog doesn't share Fitted's fashion categories
@@ -64,7 +64,7 @@ export default function ShopPage({ products, status, error, selectedProduct, onS
 
           <ProductGrid
             products={filteredProducts}
-            selectedProductIds={selectedProduct ? [selectedProduct.id] : []}
+            selectedProductIds={selectedProductIds || (selectedProduct ? [selectedProduct.id] : [])}
             favoriteIds={favoriteIds}
             onSelectProduct={onSelectProduct}
             onToggleFavorite={onToggleFavorite}

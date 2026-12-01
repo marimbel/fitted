@@ -424,16 +424,7 @@ function toggleCloset(photo, pageTitle) {
   } else {
     writeStorage(CLOSET_IDS_KEY, ids.concat(photo.id));
     writeStorage(CLOSET_REMOVED_KEY, removed.filter((id) => id !== photo.id));
-    // Product-shaped, so My Looks' ProductCard can show it like any other
-    // item. Absolute image URL so it also works from app.html.
-    items[photo.id] = {
-      id: photo.id,
-      name: photo.name,
-      category: photo.category,
-      price: photo.price,
-      image: new URL(photo.src, location.origin).href,
-      source: "Inspiration: " + pageTitle,
-    };
+    items[photo.id] = closetItemFor(photo, pageTitle);
   }
   writeStorage(CLOSET_ITEMS_KEY, items);
   // GA4 event for this static page (gtag comes from the snippet in
@@ -445,6 +436,110 @@ function toggleCloset(photo, pageTitle) {
     });
   }
   return !saved;
+}
+
+/**
+ * The item as the React app stores it: product-shaped, so My Looks and
+ * the Fitting Room can show it like any other piece. Absolute image URL
+ * so it also works from app.html (and for the Virtual Try-On call).
+ */
+function closetItemFor(photo, pageTitle) {
+  return {
+    id: photo.id,
+    name: photo.name,
+    category: photo.category,
+    price: photo.price,
+    image: new URL(photo.src, location.origin).href,
+    source: "Inspiration: " + pageTitle,
+  };
+}
+
+/** Save the item to My Closet if it isn't there yet (never removes it). */
+function ensureInCloset(photo, pageTitle) {
+  if (!isInCloset(photo.id)) toggleCloset(photo, pageTitle);
+  syncSavedState(photo.id, true);
+}
+
+/* ------------------------------------------------------------------ */
+/* Try it on + boards (shared with the React app through localStorage) */
+/* ------------------------------------------------------------------ */
+// fitted.tryon.queue  -> items the Fitting Room should put in its try-on
+//                        queue on its next load (closetStorage.takePendingTryOn)
+// fitted.closet.boards -> [{ id, name, itemIds, lookIds }], the same
+//                        boards as My Looks and the Fitting Room
+const TRYON_QUEUE_KEY = "fitted.tryon.queue";
+const BOARDS_KEY = "fitted.closet.boards";
+
+/** Save the item, hand it to the Fitting Room, and open the Fitting Room. */
+function tryOnInFittingRoom(photo, pageTitle) {
+  ensureInCloset(photo, pageTitle);
+  const queue = readStorage(TRYON_QUEUE_KEY, []).filter((item) => item.id !== photo.id);
+  writeStorage(TRYON_QUEUE_KEY, queue.concat(closetItemFor(photo, pageTitle)));
+  if (typeof window.gtag === "function") {
+    window.gtag("event", "inspiration_try_on", { item_category: photo.category, page_title: pageTitle });
+  }
+  window.location.href = "/app.html#/";
+}
+
+function readBoards() {
+  const boards = readStorage(BOARDS_KEY, []);
+  return Array.isArray(boards) ? boards : [];
+}
+
+/** Same id format as makeBoard() in src/components/ClosetBoards.jsx. */
+function newBoardId() {
+  return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/** Put the item on the board, or take it off. Adding also saves it to My Closet. */
+function toggleOnBoard(boardId, photo, pageTitle) {
+  const boards = readBoards().map((board) => {
+    if (board.id !== boardId) return board;
+    const itemIds = board.itemIds || [];
+    const onBoard = itemIds.includes(photo.id);
+    return Object.assign({}, board, {
+      itemIds: onBoard ? itemIds.filter((id) => id !== photo.id) : itemIds.concat(photo.id),
+    });
+  });
+  writeStorage(BOARDS_KEY, boards);
+  const board = boards.find((b) => b.id === boardId);
+  if (board && board.itemIds.includes(photo.id)) ensureInCloset(photo, pageTitle);
+}
+
+function createBoardWith(name, photo, pageTitle) {
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return;
+  writeStorage(BOARDS_KEY, readBoards().concat({ id: newBoardId(), name: clean, itemIds: [photo.id], lookIds: [] }));
+  ensureInCloset(photo, pageTitle);
+}
+
+/** Draw one checkbox per board, ticked when this item is on it. */
+function renderModalBoards() {
+  const list = document.getElementById("itemModalBoardList");
+  if (!list || !modalItem) return;
+  const boards = readBoards();
+  list.innerHTML = "";
+  if (boards.length === 0) {
+    const none = document.createElement("p");
+    none.className = "item-modal-boards-empty";
+    none.textContent = "No boards yet. Name one below.";
+    list.appendChild(none);
+    return;
+  }
+  boards.forEach((board) => {
+    const label = document.createElement("label");
+    label.className = "item-modal-board-option";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = (board.itemIds || []).includes(modalItem.photo.id);
+    box.addEventListener("change", () => {
+      toggleOnBoard(board.id, modalItem.photo, modalItem.pageTitle);
+      renderModalBoards();
+    });
+    label.appendChild(box);
+    label.appendChild(document.createTextNode(" " + board.name));
+    list.appendChild(label);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -467,6 +562,7 @@ function openItemModal(pageTitle, photo) {
   source.hidden = !photo.source;
   if (photo.source) source.href = photo.source;
   renderModalSavedState(isInCloset(photo.id));
+  renderModalBoards();
 
   if (!itemModal) itemModal = new bootstrap.Modal(document.getElementById("itemModal"));
   itemModal.show();
@@ -497,6 +593,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const heart = document.getElementById("itemModalHeart");
   if (addButton) addButton.addEventListener("click", handleModalToggle);
   if (heart) heart.addEventListener("click", handleModalToggle);
+
+  const tryOnButton = document.getElementById("itemModalTryOn");
+  if (tryOnButton) {
+    tryOnButton.addEventListener("click", () => {
+      if (modalItem) tryOnInFittingRoom(modalItem.photo, modalItem.pageTitle);
+    });
+  }
+  const boardForm = document.getElementById("itemModalBoardForm");
+  if (boardForm) {
+    boardForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("itemModalBoardName");
+      if (!modalItem || !input.value.trim()) return;
+      createBoardWith(input.value, modalItem.photo, modalItem.pageTitle);
+      input.value = "";
+      renderModalBoards();
+    });
+  }
 });
 
 /** One labelled row of pill buttons; only one pill is active at a time. */
