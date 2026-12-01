@@ -1,0 +1,217 @@
+{
+  "window": {
+    "start": "2026-11-18",
+    "end": "2026-12-01"
+  },
+  "SAMPLE_DATA_NOT_REAL": false,
+  "GA4_SKIPPED": "GA4 numbers come from the GA4 web UI screenshots",
+  "metric3_api_calls": {
+    "calls_source": "Cloud Logging",
+    "calls_per_day": {
+      "20261130": {
+        "gemini": 179.0,
+        "other": 343.0
+      },
+      "20261201": {
+        "gemini": 42.0,
+        "other": 42.0
+      }
+    },
+    "gemini_calls": 221.0,
+    "external_calls": 385.0,
+    "latency_s": {
+      "vertex-ai: virtual_try_on": {
+        "n": 24,
+        "median": 8.92,
+        "p90": 21.81
+      },
+      "gemini: ShopTheLook.Ranker": {
+        "n": 13,
+        "median": 12.13,
+        "p90": 26.38
+      },
+      "serpapi: google_shopping": {
+        "n": 29,
+        "median": 1.49,
+        "p90": 7.72
+      },
+      "gemini: Presenter": {
+        "n": 10,
+        "median": 6.62,
+        "p90": 11.8
+      },
+      "gemini: StyleFitCritic": {
+        "n": 22,
+        "median": 12.21,
+        "p90": 33.22
+      },
+      "gemini: ColorCritic": {
+        "n": 22,
+        "median": 5.91,
+        "p90": 10.36
+      },
+      "gemini: OccasionCritic": {
+        "n": 22,
+        "median": 10.3,
+        "p90": 20.21
+      },
+      "gemini: LookBuilder": {
+        "n": 22,
+        "median": 30.03,
+        "p90": 71.72
+      },
+      "gemini: Planner": {
+        "n": 10,
+        "median": 9.15,
+        "p90": 39.74
+      },
+      "gemini: StyleAnalyst": {
+        "n": 10,
+        "median": 7.44,
+        "p90": 50.23
+      },
+      "gemini: VoiceParsing": {
+        "n": 25,
+        "median": 2.65,
+        "p90": 8.12
+      },
+      "gemini: PhotoAnalysis": {
+        "n": 24,
+        "median": 6.42,
+        "p90": 22.71
+      },
+      "googlePhotosPicker: DownloadPhoto": {
+        "n": 24,
+        "median": 0.15,
+        "p90": 1.68
+      },
+      "googlePhotosPicker: ListMediaItems": {
+        "n": 16,
+        "median": 0.23,
+        "p90": 0.34
+      },
+      "googlePhotosPicker: GetSession": {
+        "n": 173,
+        "median": 0.07,
+        "p90": 0.14
+      },
+      "googlePhotosPicker: CreateSession": {
+        "n": 21,
+        "median": 0.28,
+        "p90": 0.37
+      },
+      "gemini: FindSimilar.Ranker": {
+        "n": 7,
+        "median": 9.13,
+        "p90": 13.93
+      },
+      "gemini: FindSimilar.StyleReader": {
+        "n": 13,
+        "median": 4.57,
+        "p90": 11.74
+      },
+      "gemini: ImaginedAngle:back": {
+        "n": 1,
+        "median": 0.45,
+        "p90": 0.45
+      },
+      "gemini: ImaginedAngle:side": {
+        "n": 1,
+        "median": 0.45,
+        "p90": 0.45
+      },
+      "gemini: StyleScout": {
+        "n": 18,
+        "median": 0.1,
+        "p90": 8.44
+      },
+      "vertex-ai: image_embedding": {
+        "n": 98,
+        "median": 1.11,
+        "p90": 2.62
+      },
+      "gemini: TextRequestParsing": {
+        "n": 1,
+        "median": 0.09,
+        "p90": 0.09
+      }
+    },
+    "error_rate": {
+      "vertex-ai: virtual_try_on": 0.0,
+      "gemini: ShopTheLook.Ranker": 0.0,
+      "serpapi: google_shopping": 0.069,
+      "gemini: Presenter": 0.0,
+      "gemini: StyleFitCritic": 0.0,
+      "gemini: ColorCritic": 0.0,
+      "gemini: OccasionCritic": 0.0,
+      "gemini: LookBuilder": 0.0,
+      "gemini: Planner": 0.0,
+      "gemini: StyleAnalyst": 0.0,
+      "gemini: VoiceParsing": 0.32,
+      "gemini: PhotoAnalysis": 0.083,
+      "googlePhotosPicker: DownloadPhoto": 0.0,
+      "googlePhotosPicker: ListMediaItems": 0.0,
+      "googlePhotosPicker: GetSession": 0.006,
+      "googlePhotosPicker: CreateSession": 0.0,
+      "gemini: FindSimilar.Ranker": 0.0,
+      "gemini: FindSimilar.StyleReader": 0.308,
+      "gemini: ImaginedAngle:back": 1.0,
+      "gemini: ImaginedAngle:side": 1.0,
+      "gemini: StyleScout": 0.667,
+      "vertex-ai: image_embedding": 0.0,
+      "gemini: TextRequestParsing": 1.0
+    }
+  },
+  "logging": {
+    "entries": 700,
+    "by_source_api": {
+      "other / plain-text entry": 23,
+      "backend / vertex-ai": 122,
+      "backend / gemini": 221,
+      "backend / serpapi": 29,
+      "frontend / frontend": 71,
+      "backend / googlePhotosPicker": 234
+    },
+    "by_severity": {
+      "None": 23,
+      "INFO": 618,
+      "ERROR": 59
+    },
+    "entries_per_day": {
+      "2026-11-30": 597,
+      "2026-12-01": 103
+    },
+    "frontend_events": {
+      "sign_in_succeeded": 29,
+      "style_scout_failed": 12,
+      "looks_generated": 9,
+      "preferences_save_failed": 8,
+      "style_scout_run": 6,
+      "looks_generate_failed": 2,
+      "try_on_failed": 2,
+      "imagine_angle_failed": 2,
+      "text_style_request_failed": 1
+    },
+    "errors": {
+      "backend/gemini: StyleScout -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 12,
+      "frontend/frontend: style_scout_failed -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 11,
+      "frontend/frontend: preferences_save_failed -- 5 NOT_FOUND: ": 7,
+      "backend/gemini: VoiceParsing -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 7,
+      "backend/gemini: FindSimilar.StyleReader -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 4,
+      "frontend/frontend: try_on_failed -- That upload is too large. Try a smaller file or a shorter recording.": 2,
+      "frontend/frontend: imagine_angle_failed -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 2,
+      "backend/serpapi: google_shopping -- Invalid API key. Your API key should be here: https://serpapi.com/manage-api-key": 2,
+      "backend/gemini: PhotoAnalysis -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 2,
+      "frontend/frontend: looks_generate_failed -- Invalid or expired ID token": 1,
+      "frontend/frontend: preferences_save_failed -- Invalid or expired ID token": 1,
+      "backend/gemini: ImaginedAngle:back -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 1,
+      "backend/gemini: ImaginedAngle:side -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 1,
+      "frontend/frontend: looks_generate_failed -- network error": 1,
+      "backend/googlePhotosPicker: GetSession -- Google Photos Picker API /sessions/53a703e3-01fc-4d41-9ea5-3d615b4474ca failed (500): {\n  ": 1,
+      "backend/gemini: VoiceParsing -- Expected double-quoted property name in JSON at position 632": 1,
+      "frontend/frontend: style_scout_failed -- Failed to fetch": 1,
+      "frontend/frontend: text_style_request_failed -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 1,
+      "backend/gemini: TextRequestParsing -- [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/": 1
+    }
+  }
+}
