@@ -54,6 +54,8 @@ import { useBackgroundRemoval } from "../hooks/useBackgroundRemoval.js";
  *   activeView    - "front" | "side" | "back"
  *   onViewChange  - (view) => void -- FittingRoomPage decides whether
  *                   switching views needs to kick off a new Gemini call
+ *   emptyState    - optional rendered element (PhotoStartCard) shown in
+ *                   place of the Stage until a photo is chosen
  *   recordControl - optional rendered element shown above the color
  *                   swatches (the round "Record your style request" mic)
  *   onProductDrop - (productId) => void -- called when a ProductCard
@@ -84,6 +86,7 @@ export default function TryOnPanel({
   stepLabel,
   uploadControl,
   recordControl,
+  emptyState,
   imaginedAngles = {},
   activeView = "front",
   onViewChange,
@@ -163,8 +166,14 @@ export default function TryOnPanel({
     transform: `perspective(1000px) rotateX(${-tilt.y}deg) rotateY(${tilt.x}deg)`,
   };
 
+  // Before a photo is chosen, the start card takes the Stage's place and
+  // the toolbar is hidden (the swatches only matter once there's something
+  // on the Stage; FittingRoomPage shows the mic beside the queue instead).
+  const showStartCard = !photo && view.kind === "empty" && Boolean(emptyState);
+
   return (
     <div className="try-on-stage-section">
+      {!showStartCard && (
       <div className="try-on-stage-toolbar">
         <div className="try-on-upload-control">{uploadControl}</div>
         {/* Right side: the mic (when given) stacked above the color swatches. */}
@@ -186,7 +195,9 @@ export default function TryOnPanel({
           </div>
         </div>
       </div>
+      )}
 
+      {showStartCard ? emptyState : (
       <div
         ref={stageRef}
         className={`try-on-stage${isDarkStage ? " is-dark" : ""}${isDragOver ? " is-drag-over" : ""}`}
@@ -272,6 +283,7 @@ export default function TryOnPanel({
           </div>
         )}
       </div>
+      )}
 
       {showAngleTabs && (
         <div className="try-on-view-tabs" role="tablist" aria-label="Stage view">

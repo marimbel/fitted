@@ -25,7 +25,11 @@ export default function SelectedProduct({ products, hasPhoto, isSignedIn, onTryO
   if (products.length === 0) {
     return (
       <div className="selected-product selected-product-empty">
-        <p>Select one or more products below to try them on — press "Try It On," or drag a card onto the Stage.</p>
+        <p className="eyebrow">Step 02 · Pick pieces</p>
+        <p className="selected-product-empty-title">Your try-on queue is empty</p>
+        <p>Press "Try It On" on any piece below, or drag a card onto the Stage. You can layer several pieces at once.</p>
+        <p className="eyebrow selected-product-step3">Step 03 · Try it on</p>
+        <p>Sign in, then press Try It On here to see the pieces on your photo.</p>
       </div>
     );
   }

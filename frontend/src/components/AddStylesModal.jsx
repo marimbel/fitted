@@ -67,11 +67,10 @@ export default function AddStylesModal({ isOpen, onClose, onTextSubmit, recorder
         </button>
       </form>
 
-      {!isSignedIn && (
-        <p className="add-styles-hint">
-          Searching filters the catalog below right away. Sign in to also get AI-curated looks built from this.
-        </p>
-      )}
+      <p className="add-styles-hint">
+        Shows real products from Google Shopping and filters Fitted's rack.
+        {!isSignedIn && " Sign in to also get AI-curated looks built from this."}
+      </p>
 
       <div className="add-styles-divider">
         <span>or</span>

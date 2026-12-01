@@ -2050,3 +2050,541 @@
 .btn-fitted.btn-rounded {
   border-radius: 999px;
 }
+
+/* =========================================================================
+   PHOTO START CARD (PhotoStartCard.jsx) -- "Step 01 · Start with a photo",
+   shown in place of the Stage until a photo is chosen.
+   ========================================================================= */
+.try-on-stage-toolbar.is-start {
+  justify-content: flex-end;
+}
+
+.photo-start {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  padding: var(--space-lg);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.photo-start.is-drag-over {
+  border-color: var(--color-accent);
+  background-color: #fbfaf7;
+}
+
+.photo-start-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.photo-start-badge {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  white-space: nowrap;
+}
+
+.photo-start-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  line-height: 1.15;
+  margin: 0 0 0.4rem 0;
+}
+
+.photo-start-sub {
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-md);
+}
+
+.photo-start-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.photo-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  text-align: left;
+  padding: var(--space-md);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.photo-option:hover,
+.photo-option:focus-visible {
+  border-color: var(--color-accent);
+  background-color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.photo-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background-color: var(--color-bg-secondary);
+  color: var(--color-dark);
+  margin-bottom: var(--space-xs);
+}
+
+.photo-option-icon-g {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--color-accent);
+  background-color: #ffffff;
+  border: 1.5px solid var(--color-accent);
+}
+
+.photo-option-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.photo-option-meta {
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+}
+
+.photo-option-link {
+  margin-top: 0.6rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #7d6a52;
+}
+
+.photo-option:hover .photo-option-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.photo-start-note {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  margin: var(--space-sm) 0 var(--space-md) 0;
+}
+
+.photo-start-note a {
+  color: inherit;
+}
+
+.photo-start-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background-color: #fcfbf9;
+}
+
+/* A faint grid, like a fitting-room backdrop. */
+.photo-start-frame {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 10px;
+  background-color: var(--color-bg);
+  background-image: linear-gradient(var(--color-bg-secondary) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-bg-secondary) 1px, transparent 1px);
+  background-size: 28px 28px;
+  padding: var(--space-md);
+}
+
+.photo-start-frame-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+  margin-bottom: var(--space-sm);
+}
+
+.photo-start-frame-title {
+  font-weight: 600;
+  margin: 0;
+}
+
+.photo-start-frame-sub {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  margin: 0.2rem 0 0 0;
+}
+
+.photo-start-tips {
+  padding: var(--space-sm);
+}
+
+.photo-start-tips-title {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  margin: 0 0 var(--space-xs) 0;
+}
+
+.photo-start-tips ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+}
+
+.photo-start-tips li {
+  padding: 0.35rem 0 0.35rem 1.1rem;
+  position: relative;
+  border-top: 1px solid var(--color-bg-secondary);
+}
+
+.photo-start-tips li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.85rem;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+}
+
+@media (max-width: 767px) {
+  .photo-start {
+    padding: var(--space-md);
+  }
+
+  .photo-start-options,
+  .photo-start-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-start-frame {
+    min-height: 180px;
+  }
+}
+
+/* The queue's empty state, matching the step style. */
+.selected-product-empty {
+  text-align: left;
+  border-style: solid;
+  border-radius: 18px;
+  background-color: var(--color-card);
+  padding: var(--space-md);
+}
+
+.selected-product-empty .eyebrow {
+  margin-bottom: 0.3rem;
+}
+
+.selected-product-empty-title {
+  font-family: var(--font-serif);
+  font-size: 1.3rem;
+  color: var(--color-text);
+  margin-bottom: 0.3rem;
+}
+
+.selected-product-step3 {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-bg-secondary);
+  display: block;
+}
+
+/* =========================================================================
+   REAL-STORE PRODUCTS (WebProductCard.jsx, ShopSearch.jsx, ShopDiscover.jsx,
+   and the Fitting Room's "Add more Styles" results)
+   ========================================================================= */
+.shop-panel,
+.store-results {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.shop-panel-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.shop-panel-head .eyebrow {
+  margin-bottom: 0.2rem;
+}
+
+.shop-panel-title {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  margin: 0;
+}
+
+.shop-panel-note {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.shop-search-form {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.shop-search-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  padding: 0.85rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.shop-search-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  background-color: #ffffff;
+}
+
+.shop-search-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: var(--space-sm) 0;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.shop-chip {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.shop-chip:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-bg);
+}
+
+.shop-all-source {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.web-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-sm);
+}
+
+.web-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #ffffff;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.web-card:hover {
+  border-color: var(--color-accent);
+}
+
+.web-card.is-selected {
+  border-color: var(--color-dark);
+  box-shadow: 0 0 0 1px var(--color-dark);
+}
+
+.web-card-img {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.web-card-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.6rem;
+  transition: transform var(--transition-medium);
+}
+
+.web-card:hover .web-card-img img {
+  transform: scale(1.04);
+}
+
+.web-card-heart {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--color-dark);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.web-card-heart.is-active {
+  color: #9b4f4f;
+}
+
+.web-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 0.75rem 0.85rem 0.9rem;
+  border-top: 1px solid var(--color-bg-secondary);
+}
+
+.web-card-store {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin: 0 0 0.2rem 0;
+}
+
+.web-card-title {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  margin: 0 0 0.3rem 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.web-card-reason {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--color-text-secondary);
+  margin: 0 0 0.3rem 0;
+}
+
+.web-card-price {
+  font-weight: 600;
+  margin: auto 0 0.6rem 0;
+}
+
+.web-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.web-card-actions .btn-fitted {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.web-card-link {
+  font-size: 0.8rem;
+  color: #7d6a52;
+  text-decoration: none;
+}
+
+.web-card-link:hover {
+  text-decoration: underline;
+}
+
+.store-results .shop-panel-head {
+  align-items: center;
+}
+
+@media (max-width: 575px) {
+  .web-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shop-search-form {
+    flex-direction: column;
+  }
+}
+
+/* Before a photo is chosen, the mic sits above the queue (see FittingRoomPage). */
+.queue-record-card {
+  margin-bottom: var(--space-sm);
+}
+
+.queue-record-card .style-recorder,
+.queue-record-card > * {
+  max-width: none;
+}
+
+/* Rounded mic card to match the step cards. */
+.try-on-record-control .style-request-recorder,
+.queue-record-card .style-request-recorder {
+  border-radius: 18px;
+  background-color: var(--color-card);
+}
+
+/* Small screens: tabs stay on one line (scroll sideways if needed), and
+   the action buttons and start card get a little tighter. */
+@media (max-width: 575px) {
+  .spa-tabs {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .spa-tab {
+    white-space: nowrap;
+  }
+
+  .fitting-room-heading-actions .btn-fitted {
+    padding: 0.6rem 1.1rem;
+    font-size: 0.85rem;
+  }
+
+  .photo-start-badge {
+    display: none;
+  }
+}
+
+.store-results .style-search-clear {
+  white-space: nowrap;
+}

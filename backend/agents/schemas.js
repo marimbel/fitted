@@ -251,3 +251,23 @@ export const shopPicksSchema = {
   },
   required: ["picks", "summary"],
 };
+
+// ShopScout.QueryPlanner (agents/shopScout.js): Google Shopping searches
+// that would suit this shopper, each with the reason a shopper would see.
+export const shopQueriesSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    queries: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          query: { type: SchemaType.STRING },
+          reason: { type: SchemaType.STRING },
+        },
+        required: ["query", "reason"],
+      },
+    },
+  },
+  required: ["queries"],
+};

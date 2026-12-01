@@ -72,7 +72,7 @@ export default function PhotoUploader({ photo, onPhotoSelected, onImportFromGoog
         <>
           <button
             type="button"
-            className="btn-fitted btn-outline"
+            className="btn-fitted btn-outline btn-rounded"
             onClick={onImportFromGooglePhotos}
             disabled={importBusy}
           >

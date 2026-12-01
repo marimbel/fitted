@@ -82,3 +82,14 @@ export async function verifyAuthToken(req, res, next) {
     res.status(401).json({ error: "Invalid or expired ID token" });
   }
 }
+
+/**
+ * For routes that work for guests too (e.g. POST /api/shop/search):
+ * a valid token sets req.user exactly like verifyAuthToken; no token
+ * leaves req.user unset; an invalid or expired token is a 401, so the
+ * frontend still notices an expired sign-in.
+ */
+export function optionalAuthToken(req, res, next) {
+  if (!(req.headers.authorization || "").startsWith("Bearer ")) return next();
+  return verifyAuthToken(req, res, next);
+}

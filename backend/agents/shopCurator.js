@@ -78,7 +78,7 @@ export function applyPickRules(picks = [], candidates = []) {
     .map((pick) => ({ product: byId.get(pick.id), score: pick.score, reason: String(pick.reason || "").slice(0, 200) }));
 }
 
-async function loadSignals(firestore, uid) {
+export async function loadSignals(firestore, uid) {
   let preferences = {};
   let requests = [];
   try {

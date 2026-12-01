@@ -148,43 +148,126 @@ section {
 /* =========================================================================
    NAVBAR
    ========================================================================= */
-/* Use Inspiration's dark editorial navbar as the shared top bar across the site. */
+/* One clean row on every page: the Fitted wordmark on the left, the links
+   on the right, both vertically centered. Bootstrap's .navbar is flex, but
+   our inner .container-fitted is a plain block, so it needs flex itself --
+   without it the links wrapped onto a second line under the wordmark.
+   Below 992px (navbar-expand-lg) the links collapse into the hamburger. */
 .fitted-navbar {
   background-color: var(--color-dark) !important;
-  border-bottom: 1px solid #45433f;
-  padding-top: var(--space-sm);
-  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid #3a3835;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 68px;
+}
+
+.fitted-navbar > .container-fitted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+}
+
+/* The React app (Try Fitted) uses the full page width, so its navbar
+   lines up with the page content instead of the 1220px marketing column. */
+.fitted-navbar.is-wide > .container-fitted {
+  max-width: none;
+  padding-left: var(--space-lg);
+  padding-right: var(--space-lg);
 }
 
 .fitted-navbar .navbar-brand {
   font-family: var(--font-serif);
-  font-size: 1.6rem;
+  font-size: 1.55rem;
+  line-height: 1;
   color: #ffffff;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
+  margin-right: var(--space-md);
+  padding: 0;
+}
+
+.fitted-navbar .navbar-brand:hover {
+  color: #ffffff;
+}
+
+.fitted-navbar .navbar-nav {
+  gap: 0.25rem;
 }
 
 .fitted-navbar .nav-link {
+  position: relative;
   font-family: var(--font-sans);
-  font-size: 0.92rem;
-  color: #ffffff;
-  margin-left: var(--space-md);
-  padding-bottom: 4px;
-  border-bottom: 1px solid transparent;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 0.5rem 0.85rem !important;
+  transition: color var(--transition-fast);
+}
+
+/* The active page gets a short accent underline instead of a color change. */
+.fitted-navbar .nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.85rem;
+  right: 0.85rem;
+  bottom: 0.15rem;
+  height: 1px;
+  background-color: var(--color-accent);
+  transform: scaleX(0);
+  transition: transform var(--transition-fast);
 }
 
 .fitted-navbar .nav-link:hover,
+.fitted-navbar .nav-link:focus {
+  color: #ffffff;
+}
+
 .fitted-navbar .nav-link.active {
-  color: #e8c3c8;
-  border-bottom-color: #e8c3c8;
+  color: #ffffff;
+}
+
+.fitted-navbar .nav-link.active::after,
+.fitted-navbar .nav-link:hover::after {
+  transform: scaleX(1);
 }
 
 .fitted-navbar .navbar-toggler {
-  border-color: #58564f;
+  border: 1px solid #58564f;
+  padding: 0.35rem 0.6rem;
+}
+
+.fitted-navbar .navbar-toggler:focus {
+  box-shadow: none;
 }
 
 .fitted-navbar .navbar-toggler-icon {
   filter: invert(1);
+}
+
+@media (max-width: 991.98px) {
+  .fitted-navbar .navbar-collapse {
+    flex-basis: 100%;
+    padding-bottom: var(--space-sm);
+  }
+
+  .fitted-navbar .nav-link {
+    padding: 0.6rem 0 !important;
+    border-top: 1px solid #3a3835;
+  }
+
+  .fitted-navbar .nav-link::after {
+    display: none;
+  }
+
+  .fitted-navbar .nav-link.active {
+    color: var(--color-accent);
+  }
+
+  .fitted-navbar.is-wide > .container-fitted {
+    padding-left: var(--space-md);
+    padding-right: var(--space-md);
+  }
 }
 
 /* =========================================================================
