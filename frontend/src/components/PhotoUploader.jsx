@@ -64,7 +64,7 @@ export default function PhotoUploader({ photo, onPhotoSelected, onImportFromGoog
         aria-hidden="true"
       />
 
-      <button type="button" className="btn-fitted btn-dark" onClick={() => fileInputRef.current?.click()}>
+      <button type="button" className="btn-fitted btn-dark btn-rounded" onClick={() => fileInputRef.current?.click()}>
         {photo ? "Change Photo" : "Choose Photo"}
       </button>
 

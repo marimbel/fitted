@@ -25,7 +25,7 @@ export default function SelectedProduct({ products, hasPhoto, isSignedIn, onTryO
   if (products.length === 0) {
     return (
       <div className="selected-product selected-product-empty">
-        <p>Select one or more products below to try them on — click "Select," or drag a card onto the Stage.</p>
+        <p>Select one or more products below to try them on — press "Try It On," or drag a card onto the Stage.</p>
       </div>
     );
   }
