@@ -141,6 +141,8 @@ export default function LookResultsPanel({ status, result, error, onSaveLook, sh
                   idToken={shop.idToken}
                   savedIds={shop.savedIds}
                   onToggleSave={shop.onToggleSave}
+                  autoRun
+                  startDelayMs={index * 1500}
                 />
               )}
             </div>
