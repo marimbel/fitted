@@ -221,6 +221,16 @@ def metric3(data, out):
     for r in data["by_event_day"]:
         if r["eventName"] in SERVER_EVENTS:
             per_day[r["date"]][r["eventName"]] += r["eventCount"]
+    source_label = "GA4"
+    if not per_day:
+        # No GA4 data (--skip-ga4): count the same calls from Cloud Logging instead.
+        source_label = "Cloud Logging"
+        for e in data["log_entries"]:
+            if e.get("source") != "backend" or not e.get("timestamp"):
+                continue
+            day = e["timestamp"][:10].replace("-", "")
+            name = "gemini_api_call" if e.get("api") == "gemini" else "external_api_call"
+            per_day[day][name] += 1
     days = sorted(per_day)
     gemini = [per_day[d]["gemini_api_call"] for d in days]
     external = [per_day[d]["external_api_call"] for d in days]
@@ -239,20 +249,21 @@ def metric3(data, out):
             durations[key].append(ms / 1000)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [1.1, 1]})
-    x = [fmt_day(d) for d in days]
+    x = [fmt_day(d).strftime("%b %d") for d in days]  # text labels: one bar per day, no time axis
     ax1.bar(x, gemini, color=ACCENT, label="Gemini API calls")
-    ax1.bar(x, external, bottom=gemini, color=ACCENT2, label="Other APIs (Shopping, Vertex)")
-    ax1.set_title("Figure 3a. Server-side API calls per day (GA4)", loc="left", fontsize=11)
+    ax1.bar(x, external, bottom=gemini, color=ACCENT2, label="Other APIs (Photos, Shopping, Vertex)")
+    ax1.set_title(f"Figure 3a. Server-side API calls per day ({source_label})", loc="left", fontsize=11)
     ax1.set_xlabel("Date (UTC)")
     ax1.set_ylabel("Calls per day (count)")
-    ax1.legend(frameon=False, fontsize=8)
+    ax1.set_ylim(0, max([g + e for g, e in zip(gemini, external)] or [1]) * 1.3)
+    ax1.legend(frameon=False, fontsize=8, loc="upper left")
     for label in ax1.get_xticklabels():
         label.set_rotation(40)
         label.set_ha("right")
 
     keys = sorted(durations, key=lambda k: statistics.median(durations[k]), reverse=True)[:8]
     if keys:
-        ax2.boxplot([durations[k] for k in keys], vert=False, patch_artist=True,
+        ax2.boxplot([durations[k] for k in keys], orientation="horizontal", patch_artist=True,
                     boxprops={"facecolor": "#EFEEE9", "color": MUTED}, medianprops={"color": INK})
         ax2.set_yticks(range(1, len(keys) + 1), [k.replace("gemini: ", "") for k in keys])
     ax2.set_title("Figure 3b. Latency per call type (Cloud Logging)", loc="left", fontsize=11)
@@ -268,21 +279,23 @@ def metric3(data, out):
         return round(values[min(len(values) - 1, int(p * len(values)))], 2)
 
     return {
-        "ga4_gemini_calls": sum(gemini),
-        "ga4_external_calls": sum(external),
+        "calls_source": source_label,
+        "calls_per_day": {d: {"gemini": per_day[d]["gemini_api_call"], "other": per_day[d]["external_api_call"]} for d in days},
+        "gemini_calls": sum(gemini),
+        "external_calls": sum(external),
         "latency_s": {k: {"n": len(v), "median": round(statistics.median(v), 2), "p90": pct(v, 0.9)} for k, v in durations.items()},
         "error_rate": {k: round(errors[k] / totals[k], 3) for k in totals},
     }
 
 
 def logging_chart(data, out):
-    counts = Counter((e.get("source", "?"), e.get("api", "?")) for e in data["log_entries"])
+    counts = Counter((e.get("source", "other"), e.get("api", "plain-text entry")) for e in data["log_entries"])
     labels = [f"{s} / {a}" for (s, a) in counts]
     values = list(counts.values())
     fig, ax = plt.subplots(figsize=(7, 3.2))
     order = sorted(range(len(values)), key=lambda i: values[i])
     ax.barh([labels[i] for i in order], [values[i] for i in order], color=ACCENT)
-    ax.set_title(f"Figure 4. Cloud Logging entries in '{LOG_NAME}' by source / API", loc="left", fontsize=11)
+    ax.set_title("Figure 4. Cloud Logging entries by source / API", loc="left", fontsize=11)
     ax.set_xlabel("Log entries (count)")
     ax.grid(axis="y", visible=False)
     stamp(fig, data)
@@ -290,7 +303,13 @@ def logging_chart(data, out):
     fig.savefig(os.path.join(out, "logging_by_source.png"), dpi=200)
     plt.close(fig)
     sev = Counter(str(e.get("severity")) for e in data["log_entries"])
-    return {"entries": len(data["log_entries"]), "by_source_api": {k: v for k, v in zip(labels, values)}, "by_severity": dict(sev)}
+    frontend_events = Counter(e.get("event") for e in data["log_entries"] if e.get("source") == "frontend")
+    errors = Counter(f"{e.get('source')}/{e.get('api')}: {e.get('event')} -- {str(e.get('error'))[:90]}"
+                     for e in data["log_entries"] if e.get("error") or str(e.get("severity")) == "ERROR")
+    per_day = Counter((e.get("timestamp") or "")[:10] for e in data["log_entries"])
+    return {"entries": len(data["log_entries"]), "by_source_api": {k: v for k, v in zip(labels, values)},
+            "by_severity": dict(sev), "entries_per_day": dict(sorted(per_day.items())),
+            "frontend_events": dict(frontend_events.most_common()), "errors": dict(errors.most_common(25))}
 
 
 def main():
@@ -323,6 +342,8 @@ def main():
         json.dump(summary, f, indent=2, default=str)
     samples = [e for e in data["log_entries"] if e.get("source") == "frontend"][:3] + \
               [e for e in data["log_entries"] if e.get("source") == "backend"][:5]
+    with open(os.path.join(args.out, "log_entries.json"), "w") as f:
+        json.dump(data["log_entries"], f, indent=1, default=str)
     with open(os.path.join(args.out, "log_samples.json"), "w") as f:
         json.dump(samples, f, indent=2, default=str)
     print(f"Wrote charts and summary.json to {args.out}/" + ("  (SAMPLE DATA -- preview only)" if data["sample"] else ""))
