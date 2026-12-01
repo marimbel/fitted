@@ -227,3 +227,27 @@ export const presenterSchema = {
   },
   required: ["notes"],
 };
+
+/**
+ * ShopCurator (agents/shopCurator.js): the Shop products picked for this
+ * shopper, each with a 1-10 score and a one-line reason.
+ */
+export const shopPicksSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    picks: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          id: { type: SchemaType.STRING },
+          score: { type: SchemaType.INTEGER },
+          reason: { type: SchemaType.STRING },
+        },
+        required: ["id", "score", "reason"],
+      },
+    },
+    summary: { type: SchemaType.STRING },
+  },
+  required: ["picks", "summary"],
+};

@@ -137,3 +137,22 @@ export function takePendingTryOn() {
   }
   return Array.isArray(items) ? items.filter((item) => item && item.id && item.image) : [];
 }
+
+// ---------------------------------------------------------------------
+// Pieces the user removed from the Fitting Room with the X on a card.
+// Only hides them there: they stay in the Shop, catalog and My Closet.
+// ---------------------------------------------------------------------
+const HIDDEN_KEY = "fitted.fittingroom.hidden";
+
+export function readHiddenIds() {
+  const ids = readJson(HIDDEN_KEY, []);
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function writeHiddenIds(ids) {
+  try {
+    window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids));
+  } catch {
+    // storage full or blocked -- hidden cards just come back on reload
+  }
+}

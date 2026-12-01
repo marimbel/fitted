@@ -27,8 +27,10 @@ import { PRODUCTS } from "../data/products.js";
  *   selectedIds    - ids currently in the try-on queue
  *   onToggleItem   - (item) => void, add/remove one piece from the queue
  *   onTryLook      - (products) => void, replace the queue with a look's pieces
+ *   onRemoveItem   - optional (item) => void: the X in a piece's corner hides
+ *                    it from the Fitting Room (it stays in My Closet)
  */
-export default function ClosetTray({ items, savedLooks = [], isSignedIn, boards, onBoardsChange, selectedIds, onToggleItem, onTryLook }) {
+export default function ClosetTray({ items, savedLooks = [], isSignedIn, boards, onBoardsChange, selectedIds, onToggleItem, onTryLook, onRemoveItem }) {
   // Which board tab is showing (null = everything saved). Local UI state:
   // nothing outside this panel needs to know.
   const [activeBoardId, setActiveBoardId] = useState(null);
@@ -42,8 +44,8 @@ export default function ClosetTray({ items, savedLooks = [], isSignedIn, boards,
     <section className="closet-tray" aria-labelledby="closet-tray-title">
       <div className="closet-tray-head">
         <h2 id="closet-tray-title" className="h5">My Closet</h2>
-        <p>Drag a saved piece onto the Stage, or press "Try on". Your boards and saved looks are here too.</p>
-        <Link to="/my-looks" className="closet-tray-link">Open My Looks &rarr;</Link>
+        <p>Drag a saved piece onto the Stage, or press "Try It On". Your boards and saved looks are here too.</p>
+        <Link to="/my-looks" className="closet-tray-link">Open My Closet &rarr;</Link>
       </div>
 
       <BoardBar
@@ -82,12 +84,19 @@ export default function ClosetTray({ items, savedLooks = [], isSignedIn, boards,
                     event.dataTransfer.effectAllowed = "copy";
                   }}
                 >
-                  <img src={item.image} alt="" />
+                  <div className="closet-tray-item-image">
+                    <img src={item.image} alt="" />
+                    {onRemoveItem && (
+                      <button type="button" className="product-card-remove" onClick={() => onRemoveItem(item)} aria-label={`Remove ${item.name} from the Fitting Room`} title="Remove from the Fitting Room">
+                        &times;
+                      </button>
+                    )}
+                  </div>
                   <div className="closet-tray-item-body">
                     <p className="closet-tray-item-name" title={item.name}>{item.name}</p>
                     {item.price ? <p className="closet-tray-item-price">${item.price}</p> : null}
                     <button type="button" className="btn-fitted btn-outline btn-sm w-100" onClick={() => onToggleItem(item)}>
-                      {isQueued ? "✓ In try-on" : "Try on"}
+                      {isQueued ? "✓ Trying On" : "Try It On"}
                     </button>
                   </div>
                 </div>

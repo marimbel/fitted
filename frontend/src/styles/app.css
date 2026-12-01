@@ -40,7 +40,7 @@
   margin-top: var(--space-sm);
 }
 
-/* ---- SPA sub-navigation (Shop / Fitting Room / My Looks) ---- */
+/* ---- SPA sub-navigation (Shop / Fitting Room / My Closet) ---- */
 .spa-tabs {
   display: flex;
   gap: var(--space-sm);
@@ -608,6 +608,35 @@
   position: absolute;
   top: 0.6rem;
   right: 0.6rem;
+}
+
+/* In the Fitting Room the X takes the top-right corner, so the heart
+   moves to the top-left (ProductCard's onRemove). */
+.product-card-favorite.is-left {
+  right: auto;
+  left: 0.6rem;
+}
+
+.product-card-remove {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--color-text);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.product-card-remove:hover {
+  background-color: var(--color-dark);
+  color: #ffffff;
 }
 
 .product-card-badge {
@@ -1770,7 +1799,12 @@
   border-color: var(--color-text);
 }
 
+.closet-tray-item-image {
+  position: relative;
+}
+
 .closet-tray-item img {
+  display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
@@ -1851,4 +1885,162 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+
+/* ===================================================================
+   Fitting Room layout: the Stage takes 2/3 of the width and the try-on
+   queue sits beside it in the remaining 1/3 (stacked on small screens).
+   =================================================================== */
+.fitting-room-stage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+  margin-bottom: var(--space-lg);
+}
+
+.fitting-room-queue-col {
+  position: sticky; /* stays in view while scrolling the Stage */
+  top: var(--space-sm);
+}
+
+@media (max-width: 991.98px) {
+  .fitting-room-stage-row {
+    grid-template-columns: 1fr;
+  }
+  .fitting-room-queue-col {
+    position: static;
+  }
+}
+
+.fitting-room-section-heading {
+  margin-top: var(--space-md);
+}
+
+/* Toolbar right side: the mic stacked above the color swatches */
+.try-on-toolbar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.try-on-record-control {
+  max-width: 360px;
+}
+
+.style-request-recorder.is-mic {
+  text-align: right;
+}
+
+.style-mic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.style-mic-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+}
+
+/* Round brown mic, as on the presentation slides */
+.style-mic-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.style-mic-button:hover:not(:disabled) {
+  background-color: #8a6f52;
+  transform: scale(1.04);
+}
+
+.style-mic-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.style-mic-button.is-recording {
+  background-color: #8a6f52;
+  animation: style-mic-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes style-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 149, 125, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(168, 149, 125, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .style-mic-button.is-recording {
+    animation: none;
+  }
+}
+
+.style-mic-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.style-request-recorder.is-mic .style-request-review,
+.style-request-recorder.is-mic .style-request-summary,
+.style-request-recorder.is-mic .style-request-progress {
+  text-align: left;
+}
+
+/* ---- Shop: "Picked for you" (ShopPicks.jsx, the ShopCurator agent) ---- */
+.shop-picks {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+}
+
+.shop-picks-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.shop-picks-head h2 {
+  margin-bottom: 0.25rem;
+}
+
+.shop-picks-signals,
+.shop-picks-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.shop-picks-summary {
+  margin-bottom: var(--space-sm);
+  font-style: italic;
+}
+
+.shop-picks-reason {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--color-accent);
+}
+
+.shop-all-heading {
+  margin-bottom: var(--space-sm);
 }

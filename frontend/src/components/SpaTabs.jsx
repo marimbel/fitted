@@ -24,7 +24,7 @@ export default function SpaTabs() {
         Fitting Room
       </NavLink>
       <NavLink to="/my-looks" className={({ isActive }) => `spa-tab${isActive ? " is-active" : ""}`}>
-        My Looks
+        My Closet
       </NavLink>
       <NavLink to="/photos" className={({ isActive }) => `spa-tab${isActive ? " is-active" : ""}`}>
         Google Photos

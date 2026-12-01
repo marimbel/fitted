@@ -47,7 +47,7 @@ function LookActions({ look, products, onSaveLook, boards, onBoardsChange, onTry
   return (
     <div className="look-card-actions">
       <button type="button" className="btn-fitted btn-outline btn-sm" onClick={handleSave} disabled={saveState === "saving" || saveState === "saved"}>
-        {saveState === "saving" ? "Saving…" : saveState === "saved" ? "✓ Saved to My Looks" : "Save to My Looks"}
+        {saveState === "saving" ? "Saving…" : saveState === "saved" ? "✓ Saved to My Closet" : "Save to My Closet"}
       </button>
       {onTryLook && (
         <button type="button" className="btn-fitted btn-dark btn-sm" disabled={products.length === 0} onClick={() => onTryLook(products)}>

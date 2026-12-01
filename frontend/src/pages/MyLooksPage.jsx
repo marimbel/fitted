@@ -71,8 +71,8 @@ export default function MyLooksPage({ favoriteIds, onToggleFavorite, selectedPro
   return (
     <div>
       <div className="fitting-room-heading">
-        <h1>My Looks</h1>
-        <p>Pieces you've saved from the shop and fitting room.</p>
+        <h1>My Closet</h1>
+        <p>Pieces and looks you've saved, organized into your boards.</p>
       </div>
 
       {favoriteProducts.length === 0 && savedLooks.length === 0 && status !== "loading" ? (

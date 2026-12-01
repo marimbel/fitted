@@ -54,6 +54,8 @@ import { useBackgroundRemoval } from "../hooks/useBackgroundRemoval.js";
  *   activeView    - "front" | "side" | "back"
  *   onViewChange  - (view) => void -- FittingRoomPage decides whether
  *                   switching views needs to kick off a new Gemini call
+ *   recordControl - optional rendered element shown above the color
+ *                   swatches (the round "Record your style request" mic)
  *   onProductDrop - (productId) => void -- called when a ProductCard
  *                   (see ProductCard.jsx's draggable root) is dropped
  *                   onto the Stage; an alternative to clicking "Select"
@@ -81,6 +83,7 @@ export default function TryOnPanel({
   products = [],
   stepLabel,
   uploadControl,
+  recordControl,
   imaginedAngles = {},
   activeView = "front",
   onViewChange,
@@ -164,19 +167,23 @@ export default function TryOnPanel({
     <div className="try-on-stage-section">
       <div className="try-on-stage-toolbar">
         <div className="try-on-upload-control">{uploadControl}</div>
-        <div className="try-on-swatches" role="group" aria-label="Stage background color">
-          {STAGE_COLORS.map((color) => (
-            <button
-              key={color.key}
-              type="button"
-              className={`try-on-swatch${stageColor === color.value ? " is-active" : ""}`}
-              style={{ backgroundColor: color.value }}
-              title={color.label}
-              aria-label={`${color.label} background`}
-              aria-pressed={stageColor === color.value}
-              onClick={() => setStageColor(color.value)}
-            />
-          ))}
+        {/* Right side: the mic (when given) stacked above the color swatches. */}
+        <div className="try-on-toolbar-right">
+          {recordControl && <div className="try-on-record-control">{recordControl}</div>}
+          <div className="try-on-swatches" role="group" aria-label="Stage background color">
+            {STAGE_COLORS.map((color) => (
+              <button
+                key={color.key}
+                type="button"
+                className={`try-on-swatch${stageColor === color.value ? " is-active" : ""}`}
+                style={{ backgroundColor: color.value }}
+                title={color.label}
+                aria-label={`${color.label} background`}
+                aria-pressed={stageColor === color.value}
+                onClick={() => setStageColor(color.value)}
+              />
+            ))}
+          </div>
         </div>
       </div>
 

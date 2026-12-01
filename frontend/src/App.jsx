@@ -236,7 +236,7 @@ export default function App() {
     });
     const saved = { ...look, id, savedAt: new Date().toISOString() };
     setSavedLooks((current) => [saved, ...current]);
-    trackEvent({ category: "Engagement", action: "Saved Look", label: "My Looks" });
+    trackEvent({ category: "Engagement", action: "Saved Look", label: "My Closet" });
     return saved;
   }
 
@@ -318,6 +318,8 @@ export default function App() {
                 onSelectProduct={handleToggleSelectedProduct}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
+                auth={auth}
+                closetItems={likedItems}
               />
             }
           />

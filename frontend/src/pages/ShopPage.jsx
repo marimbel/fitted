@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import CategoryFilter from "../components/CategoryFilter.jsx";
 import ProductGrid from "../components/ProductGrid.jsx";
+import ShopPicks from "../components/ShopPicks.jsx";
 
 /**
  * ShopPage.jsx
@@ -20,8 +21,11 @@ import ProductGrid from "../components/ProductGrid.jsx";
  * why this component takes `products`/`status`/`error` instead of
  * reaching for a local data file: it's purely presentational, the same
  * "dumb component" pattern ProductCard already uses.
+ *
+ * "Picked for you" (ShopPicks.jsx) at the top is personalized by the
+ * ShopCurator agent from My Closet, LookBuilder answers and past requests.
  */
-export default function ShopPage({ products, status, error, selectedProduct, selectedProductIds, onSelectProduct, favoriteIds, onToggleFavorite }) {
+export default function ShopPage({ products, status, error, selectedProduct, selectedProductIds, onSelectProduct, favoriteIds, onToggleFavorite, auth, closetItems = [] }) {
   const [activeCategory, setActiveCategory] = useState("All");
 
   // Mock Shop's own catalog doesn't share Fitted's fashion categories
@@ -58,8 +62,20 @@ export default function ShopPage({ products, status, error, selectedProduct, sel
         <p className="shop-status shop-status-error">Couldn't reach Mock Shop right now ({error}). Try refreshing in a moment.</p>
       )}
 
+      {status === "done" && auth && (
+        <ShopPicks
+          auth={auth}
+          closetItems={closetItems}
+          selectedProductIds={selectedProductIds || []}
+          onSelectProduct={onSelectProduct}
+          favoriteIds={favoriteIds}
+          onToggleFavorite={onToggleFavorite}
+        />
+      )}
+
       {status === "done" && (
         <>
+          <h2 className="h5 shop-all-heading">All products</h2>
           <CategoryFilter categories={categories} activeCategory={activeCategory} onChange={setActiveCategory} />
 
           <ProductGrid
