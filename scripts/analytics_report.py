@@ -89,18 +89,21 @@ def ga4_report(client, property_id, dimensions, metrics, start, end, dim_filter=
     return rows
 
 
-def collect_real(property_id, project, days):
-    from google.analytics.data_v1beta import BetaAnalyticsDataClient
+def collect_real(property_id, project, days, skip_ga4=False):
     from google.cloud import logging as cloud_logging
 
     end = date.today()
     start = end - timedelta(days=days - 1)
-    ga = BetaAnalyticsDataClient()
-
-    daily = ga4_report(ga, property_id, ["date"], ["activeUsers", "sessions", "screenPageViews", "averageSessionDuration"], start, end)
-    by_event = ga4_report(ga, property_id, ["eventName"], ["eventCount", "totalUsers"], start, end)
-    by_event_day = ga4_report(ga, property_id, ["date", "eventName"], ["eventCount"], start, end)
-    devices = ga4_report(ga, property_id, ["deviceCategory"], ["activeUsers"], start, end)
+    daily, by_event, by_event_day, devices = [], [], [], []
+    # --skip-ga4: Google blocks the gcloud login for the Analytics scope on some
+    # (school) accounts, so the GA4 numbers can be taken from the GA4 web UI instead.
+    if not skip_ga4:
+        from google.analytics.data_v1beta import BetaAnalyticsDataClient
+        ga = BetaAnalyticsDataClient()
+        daily = ga4_report(ga, property_id, ["date"], ["activeUsers", "sessions", "screenPageViews", "averageSessionDuration"], start, end)
+        by_event = ga4_report(ga, property_id, ["eventName"], ["eventCount", "totalUsers"], start, end)
+        by_event_day = ga4_report(ga, property_id, ["date", "eventName"], ["eventCount"], start, end)
+        devices = ga4_report(ga, property_id, ["deviceCategory"], ["activeUsers"], start, end)
 
     # Cloud Logging: every entry in our log within the window.
     lc = cloud_logging.Client(project=project)
@@ -297,21 +300,25 @@ def main():
     parser.add_argument("--days", type=int, default=14)
     parser.add_argument("--out", default="report_assets")
     parser.add_argument("--sample", action="store_true", help="made-up data, layout preview only")
+    parser.add_argument("--skip-ga4", action="store_true", help="Cloud Logging only (use when the Analytics login is blocked)")
     args = parser.parse_args()
 
-    if not args.sample and not args.property:
+    if not args.sample and not args.property and not args.skip_ga4:
         parser.error("--property is required (or use --sample for a layout preview)")
     os.makedirs(args.out, exist_ok=True)
-    data = collect_sample(args.days) if args.sample else collect_real(args.property, args.project, args.days)
+    data = collect_sample(args.days) if args.sample else collect_real(args.property, args.project, args.days, args.skip_ga4)
 
     summary = {
         "window": {"start": data["start"], "end": data["end"]},
         "SAMPLE_DATA_NOT_REAL": data["sample"],
-        "metric1_users_sessions": metric1(data, args.out),
-        "metric2_feature_funnel": metric2(data, args.out),
-        "metric3_api_calls": metric3(data, args.out),
-        "logging": logging_chart(data, args.out),
     }
+    if args.skip_ga4:
+        summary["GA4_SKIPPED"] = "GA4 numbers come from the GA4 web UI screenshots"
+    else:
+        summary["metric1_users_sessions"] = metric1(data, args.out)
+        summary["metric2_feature_funnel"] = metric2(data, args.out)
+    summary["metric3_api_calls"] = metric3(data, args.out)
+    summary["logging"] = logging_chart(data, args.out)
     with open(os.path.join(args.out, "summary.json"), "w") as f:
         json.dump(summary, f, indent=2, default=str)
     samples = [e for e in data["log_entries"] if e.get("source") == "frontend"][:3] + \
