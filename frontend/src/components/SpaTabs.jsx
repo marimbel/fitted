@@ -29,6 +29,9 @@ export default function SpaTabs() {
       <NavLink to="/photos" className={({ isActive }) => `spa-tab${isActive ? " is-active" : ""}`}>
         Google Photo Library
       </NavLink>
+      <NavLink to="/saved-looks" className={({ isActive }) => `spa-tab${isActive ? " is-active" : ""}`}>
+        Saved Looks
+      </NavLink>
     </div>
   );
 }

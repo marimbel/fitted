@@ -76,11 +76,8 @@ export default function AddStylesModal({ isOpen, onClose, onTextSubmit, recorder
         <span>or</span>
       </div>
 
-      {isSignedIn ? (
-        <StyleRequestRecorder recorder={recorder} idToken={idToken} onParsed={onVoiceParsed} />
-      ) : (
-        <p className="add-styles-hint">Sign in to search by voice.</p>
-      )}
+      {/* Works signed out too: the recording goes to /api/audio/parse-guest. */}
+      <StyleRequestRecorder recorder={recorder} idToken={idToken} onParsed={onVoiceParsed} />
     </Modal>
   );
 }

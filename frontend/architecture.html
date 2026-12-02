@@ -71,85 +71,412 @@
       <h1>A styling team, built <em>entirely</em> from AI.</h1>
       <hr class="divider mx-auto" />
       <p class="architecture-hero-copy mx-auto">
-        Before a single look reaches you, it's reasoned over by five specialized agents —
-        reading your style, assembling the outfit, and critiquing it the way a real stylist
-        would — all coordinated by one Orchestrator.
+        Before a single look reaches you, it's reasoned over by 16 specialized agents: reading your style, assembling the outfit, critiquing it the way a real stylist would, and finding real products to buy.
       </p>
     </div>
   </header>
 
   <!-- ============================= MEET THE TEAM ============================= -->
+  <!-- Generated from one list of agents (same text as the Agents PDF).
+       Each card shows a short line; hovering (or focusing it with Tab, or
+       tapping on a phone) flips in the details. Pure CSS: see
+       .agent-card-back in architecture.css. -->
   <section>
     <div class="container-fitted">
       <div class="row justify-content-center text-center">
-        <div class="col-lg-7 reveal">
+        <div class="col-lg-8 reveal">
           <span class="eyebrow">Meet the Team</span>
-          <h2>A team of specialists, one point of view</h2>
+          <h2>16 agents in three teams</h2>
+          <p class="agent-team-intro">Plus 3 single-call helpers that read your voice, text and photos. Seven agents are powered by Gemini, four are plain code (the facts are never left to a model), and five search real products. Hover over any card to see what it does.</p>
         </div>
       </div>
-      <div class="row g-4 agent-grid">
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">01</span>
-            <h3 class="h5">Planner</h3>
-            <p>The strategist: decides how to approach your request and which tools to call — catalog search, budget split, memory — before anything is drafted.</p>
-            <span class="pill pill-live">Implemented</span>
+      <div class="agent-legend reveal">
+        <span><i class="dot is-ai"></i>Gemini-powered</span>
+        <span><i class="dot is-code"></i>Plain code</span>
+        <span><i class="dot is-helper"></i>Single-call helper</span>
+      </div>
+      <div class="agent-team" id="team-input">
+        <div class="agent-team-head reveal">
+          <h3>Understanding your request <span class="agent-team-count">3 helpers</span></h3>
+          <p>Single Gemini calls that turn what you say, type or upload into data the agents can use. They are helpers, not agents: one prompt, one answer.</p>
+        </div>
+        <div class="row g-3 agent-grid">
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-helper" tabindex="0" aria-label="VoiceParsing: Hears your recording and turns it into a request.">
+              <div class="agent-card-front">
+                <span class="step-number">H1</span>
+                <h3 class="h5">VoiceParsing</h3>
+                <span class="agent-kind">Gemini · audio</span>
+                <p>Hears your recording and turns it into a request.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">VoiceParsing</p>
+                <p>Gemini listens to the audio clip directly (no separate speech-to-text service), writes the transcript, and pulls out the occasion, budget, must-haves, things to avoid, formality (1–5) and weather.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Audio clip (webm / mp4) → transcript + structured style request</dd>
+                  <dt>Code</dt><dd><code>services/geminiService.js · parseVoiceRequest</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-helper" tabindex="0" aria-label="TextRequestParsing: Does the same for a typed request.">
+              <div class="agent-card-front">
+                <span class="step-number">H2</span>
+                <h3 class="h5">TextRequestParsing</h3>
+                <span class="agent-kind">Gemini · text</span>
+                <p>Does the same for a typed request.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">TextRequestParsing</p>
+                <p>Turns a typed request (Add more Styles) into the same structured style request, so the agents never need to know whether you spoke or typed.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Typed text → structured style request</dd>
+                  <dt>Code</dt><dd><code>services/geminiService.js · parseTextRequest</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-helper" tabindex="0" aria-label="PhotoAnalysis: Reads each photo you import.">
+              <div class="agent-card-front">
+                <span class="step-number">H3</span>
+                <h3 class="h5">PhotoAnalysis</h3>
+                <span class="agent-kind">Gemini · vision</span>
+                <p>Reads each photo you import.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">PhotoAnalysis</p>
+                <p>Describes each Google Photos import: what you&#x27;re wearing, colors, silhouettes and style words. StyleAnalyst builds your Style DNA from these.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Photo → photo analysis</dd>
+                  <dt>Code</dt><dd><code>services/geminiService.js · analyzeOutfitPhoto</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
         </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">02</span>
-            <h3 class="h5">StyleAnalyst</h3>
-            <p>Reads your photos like a stylist reads a closet, building a Style DNA that it refines every time you come back.</p>
-            <span class="pill pill-live">Implemented</span>
+      </div>
+      <div class="agent-team" id="team-pipeline">
+        <div class="agent-team-head reveal">
+          <h3>The LookBuilder pipeline <span class="agent-team-count">11 agents</span></h3>
+          <p>Eleven agents, coordinated by the Orchestrator, turn your photos and request into three finished, rule-checked looks. Up to three build-and-critique rounds.</p>
+        </div>
+        <div class="row g-3 agent-grid">
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-code" tabindex="0" aria-label="Memory · recall: Loads what past runs taught us.">
+              <div class="agent-card-front">
+                <span class="step-number">01</span>
+                <h3 class="h5">Memory · recall</h3>
+                <span class="agent-kind">Code</span>
+                <p>Loads what past runs taught us.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Memory · recall</p>
+                <p>Reads your last Style DNA and the lessons from earlier runs (which rules failed, how often), so each visit starts smarter than the last. If Firestore is unavailable the run continues with empty memory.</p>
+                <dl>
+                  <dt>In → out</dt><dd>users/{uid}/agentMemory/profile → lessons, last Style DNA</dd>
+                  <dt>Code</dt><dd><code>agents/memory.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="StyleAnalyst: Builds your Style DNA.">
+              <div class="agent-card-front">
+                <span class="step-number">02</span>
+                <h3 class="h5">StyleAnalyst</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Builds your Style DNA.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">StyleAnalyst</p>
+                <p>Reads your photo analyses, your request and your memory, and writes one Style DNA profile: palette, silhouettes, style words, fit notes. It refines the remembered profile instead of starting over.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Photo analyses + request + memory → Style DNA</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="Planner: Chooses a strategy and calls tools.">
+              <div class="agent-card-front">
+                <span class="step-number">03</span>
+                <h3 class="h5">Planner</h3>
+                <span class="agent-kind">Gemini + tools</span>
+                <p>Chooses a strategy and calls tools.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Planner</p>
+                <p>Decides how to approach the request and asks for tool calls: searchCatalog (narrow the catalog), splitBudget (a price cap per category) and recallMemory. Plain code runs the tools; the model never touches the data.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Style DNA + request → plan, shortlist, price caps</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js · agents/tools.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="LookBuilder: Drafts three complete outfits.">
+              <div class="agent-card-front">
+                <span class="step-number">04</span>
+                <h3 class="h5">LookBuilder</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Drafts three complete outfits.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">LookBuilder</p>
+                <p>Puts together three wearable looks using only real product ids from the Planner&#x27;s shortlist, applying past lessons and fixing every issue the critics raised last round.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Shortlist + plan + lessons + last critique → 3 looks</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-code" tabindex="0" aria-label="Rule check: Checks five hard rules.">
+              <div class="agent-card-front">
+                <span class="step-number">05</span>
+                <h3 class="h5">Rule check</h3>
+                <span class="agent-kind">Code</span>
+                <p>Checks five hard rules.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Rule check</p>
+                <p>No model involved: budget total, real product ids, a complete outfit, nothing from your avoid list, no duplicate looks. Facts like these are never left to an AI.</p>
+                <dl>
+                  <dt>In → out</dt><dd>3 looks → pass / fail per rule</dd>
+                  <dt>Code</dt><dd><code>agents/lookRules.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="ColorCritic: Judges colors and palette.">
+              <div class="agent-card-front">
+                <span class="step-number">06</span>
+                <h3 class="h5">ColorCritic</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Judges colors and palette.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">ColorCritic</p>
+                <p>Reviews each look&#x27;s colors: do they work together, and do they suit your Style DNA palette? Names concrete fixes. Runs at the same time as the other two critics.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Looks + rule results → color verdict + fixes</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="OccasionCritic: Judges occasion, formality, weather.">
+              <div class="agent-card-front">
+                <span class="step-number">07</span>
+                <h3 class="h5">OccasionCritic</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Judges occasion, formality, weather.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">OccasionCritic</p>
+                <p>Checks that each look fits the occasion, the formality level and the weather you asked for.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Looks + request → occasion verdict + fixes</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="StyleFitCritic: Asks: does this feel like you?">
+              <div class="agent-card-front">
+                <span class="step-number">08</span>
+                <h3 class="h5">StyleFitCritic</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Asks: does this feel like you?</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">StyleFitCritic</p>
+                <p>Compares each look with your photos and Style DNA: would you actually wear it?</p>
+                <dl>
+                  <dt>In → out</dt><dd>Looks + Style DNA → style-fit verdict + fixes</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-code" tabindex="0" aria-label="Judge: Has the final say.">
+              <div class="agent-card-front">
+                <span class="step-number">09</span>
+                <h3 class="h5">Judge</h3>
+                <span class="agent-kind">Code</span>
+                <p>Has the final say.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Judge</p>
+                <p>Merges the three critics&#x27; verdicts with the rule check. A look passes only if every critic agrees and every hard rule passed; otherwise the looks go back to LookBuilder (at most 3 rounds).</p>
+                <dl>
+                  <dt>In → out</dt><dd>3 verdicts + rule results → pass, or revise with a merged critique</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="Presenter: Writes a stylist&#x27;s note per look.">
+              <div class="agent-card-front">
+                <span class="step-number">10</span>
+                <h3 class="h5">Presenter</h3>
+                <span class="agent-kind">Gemini</span>
+                <p>Writes a stylist&#x27;s note per look.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Presenter</p>
+                <p>Explains why each finished look suits you and how to wear it.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Final looks → stylist notes</dd>
+                  <dt>Code</dt><dd><code>agents/orchestrator.js</code></dd>
+                </dl>
+              </div>
+            </article>
+          </div>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-code" tabindex="0" aria-label="Memory · save: Remembers lessons for next time.">
+              <div class="agent-card-front">
+                <span class="step-number">11</span>
+                <h3 class="h5">Memory · save</h3>
+                <span class="agent-kind">Code</span>
+                <p>Remembers lessons for next time.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Memory · save</p>
+                <p>Counts which rules failed this run, turns them into short lessons, and saves them with your Style DNA for the next run.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Critique → users/{uid}/agentMemory/profile</dd>
+                  <dt>Code</dt><dd><code>agents/memory.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
         </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">03</span>
-            <h3 class="h5">LookBuilder</h3>
-            <p>Assembles complete, wearable looks from the Planner's shortlist, applying lessons from your past looks.</p>
-            <span class="pill pill-live">Implemented</span>
-          </div>
+      </div>
+      <div class="agent-team" id="team-retrieval">
+        <div class="agent-team-head reveal">
+          <h3>Real products <span class="agent-team-count">5 agents</span></h3>
+          <p>Five agents that search real stores or the catalog. They retrieve first, then let Gemini rank only what came back, so every name, price and link is real.</p>
         </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">04</span>
-            <h3 class="h5">Critic panel</h3>
-            <p>Three critics — Color, Occasion &amp; Weather, Style Fit — review every look at the same time, each from its own angle.</p>
-            <span class="pill pill-live">Implemented</span>
+        <div class="row g-3 agent-grid">
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="Shop the Look: Finds real products for each look.">
+              <div class="agent-card-front">
+                <span class="step-number">12</span>
+                <h3 class="h5">Shop the Look</h3>
+                <span class="agent-kind">Code + Gemini</span>
+                <p>Finds real products for each look.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Shop the Look</p>
+                <p>Writes one Google Shopping search per piece of a look, runs them in parallel, keeps items within the budget, and has a Gemini Ranker score each match 1–10. Runs automatically under every look.</p>
+                <dl>
+                  <dt>In → out</dt><dd>One look → real products per piece + cheapest total</dd>
+                  <dt>Code</dt><dd><code>agents/shopTheLook.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">05</span>
-            <h3 class="h5">Judge</h3>
-            <p>Merges the critics' verdicts and enforces the hard rules in code. A look only passes when everything agrees.</p>
-            <span class="pill pill-live">Implemented</span>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="Find Similar Styles: Finds products like the ones you hearted.">
+              <div class="agent-card-front">
+                <span class="step-number">13</span>
+                <h3 class="h5">Find Similar Styles</h3>
+                <span class="agent-kind">Gemini + code</span>
+                <p>Finds products like the ones you hearted.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">Find Similar Styles</p>
+                <p>StyleReader (Gemini vision) describes each liked item, code plans a few searches, Google Shopping returns candidates and a Gemini Ranker keeps the closest matches with a reason.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Hearted items → ranked real products</dd>
+                  <dt>Code</dt><dd><code>agents/similarStyles.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">06</span>
-            <h3 class="h5">Presenter</h3>
-            <p>Writes a stylist's note for each finished look: why it suits you and how to wear it.</p>
-            <span class="pill pill-live">Implemented</span>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="StyleScout: Searches by how things look.">
+              <div class="agent-card-front">
+                <span class="step-number">14</span>
+                <h3 class="h5">StyleScout</h3>
+                <span class="agent-kind">Vertex AI + Gemini</span>
+                <p>Searches by how things look.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">StyleScout</p>
+                <p>Vertex AI multimodal embeddings rank the catalog by visual similarity to a reference photo (pure math), then Gemini picks the matches that suit you and explains why.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Reference photo → curated catalog matches</dd>
+                  <dt>Code</dt><dd><code>agents/styleScout.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">07</span>
-            <h3 class="h5">Memory</h3>
-            <p>Remembers your Style DNA and what critics flagged before, so every visit starts smarter than the last.</p>
-            <span class="pill pill-live">Implemented</span>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="ShopCurator: Personalizes &#x27;Picked for you&#x27;.">
+              <div class="agent-card-front">
+                <span class="step-number">15</span>
+                <h3 class="h5">ShopCurator</h3>
+                <span class="agent-kind">Code + Gemini</span>
+                <p>Personalizes &#x27;Picked for you&#x27;.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">ShopCurator</p>
+                <p>Builds a shopper profile from My Closet, LookBuilder answers and past requests, filters the Shopify catalog, and has Gemini score the candidates. Code keeps at most 8 with a score of 5 or more.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Profile + catalog → up to 8 picks with reasons</dd>
+                  <dt>Code</dt><dd><code>agents/shopCurator.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="col-md-6 col-lg-3 reveal">
-          <div class="card-fitted agent-card h-100">
-            <span class="step-number">08</span>
-            <h3 class="h5">Find Similar Styles</h3>
-            <p>Studies the pieces you hearted, searches online stores and keeps only the closest real products — with its reasoning.</p>
-            <span class="pill pill-live">Implemented</span>
+          <div class="col-sm-6 col-lg-3 reveal">
+            <article class="agent-card is-ai" tabindex="0" aria-label="ShopScout: Search for items and Suggested for you.">
+              <div class="agent-card-front">
+                <span class="step-number">16</span>
+                <h3 class="h5">ShopScout</h3>
+                <span class="agent-kind">Gemini + Google Shopping</span>
+                <p>Search for items and Suggested for you.</p>
+                <span class="agent-card-more" aria-hidden="true">Hover for details</span>
+              </div>
+              <div class="agent-card-back">
+                <p class="agent-card-back-title">ShopScout</p>
+                <p>Search for items runs your words on Google Shopping. Suggested for you has Gemini write up to 6 searches from your profile, picks 2 at random (so Shuffle gives new ideas), runs them and merges the results.</p>
+                <dl>
+                  <dt>In → out</dt><dd>Your words or profile → real products with reasons</dd>
+                  <dt>Code</dt><dd><code>agents/shopScout.js</code></dd>
+                </dl>
+              </div>
+            </article>
           </div>
         </div>
       </div>
@@ -160,83 +487,82 @@
   <section class="section-white">
     <div class="container-fitted">
       <div class="row justify-content-center text-center">
-        <div class="col-lg-7 reveal">
-          <span class="eyebrow">Behind the Look</span>
-          <h2>From a photo to a finished recommendation</h2>
+        <div class="col-lg-8 reveal">
+          <span class="eyebrow">The Full Architecture</span>
+          <h2>From a photo to finished looks and real products</h2>
         </div>
       </div>
-      <figure class="flow-figure reveal">
+      <figure class="flow-figure flow-figure-full reveal">
         <div class="flow-scroll">
         <div class="flow-wrap">
-          <svg viewBox="0 0 1100 260" role="img" aria-label="The app's request goes to Memory, then StyleAnalyst, then a Planner that calls tools. A loop of up to three rounds follows: LookBuilder drafts looks, code checks hard rules, three specialist critics review in parallel, and a Judge merges them, sending looks back for revision or on to Presenter. Results and lessons are saved to Firestore.">
+          <svg viewBox="0 0 1120 600" role="img" aria-label="Fitted's full agent architecture. Inputs (voice, typed text, photos) are parsed by three Gemini helpers. The Orchestrator runs Memory, StyleAnalyst and a Planner with tools, then a loop of up to three rounds: LookBuilder drafts, a code rule check, three critics in parallel, and a code Judge. Presenter writes notes and Memory saves lessons. Five retrieval agents find real products: Shop the Look, Find Similar Styles, StyleScout, ShopCurator and ShopScout.">
             <defs>
               <marker id="arrowA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
               </marker>
             </defs>
-            <g stroke="currentColor" stroke-width="1.4" fill="none">
-              <line x1="60" y1="65" x2="88" y2="65" marker-end="url(#arrowA)" />
-              <line x1="180" y1="65" x2="208" y2="65" marker-end="url(#arrowA)" />
-              <line x1="320" y1="65" x2="348" y2="65" marker-end="url(#arrowA)" />
-              <line x1="400" y1="90" x2="400" y2="148" stroke-dasharray="4 3" marker-end="url(#arrowA)" marker-start="url(#arrowA)" />
-              <line x1="450" y1="65" x2="508" y2="65" marker-end="url(#arrowA)" />
-              <line x1="620" y1="65" x2="748" y2="65" marker-end="url(#arrowA)" />
-              <line x1="810" y1="90" x2="810" y2="158" marker-end="url(#arrowA)" />
-              <line x1="750" y1="185" x2="622" y2="185" marker-end="url(#arrowA)" />
-              <path d="M 565 160 L 565 92" stroke="#dbb8bd" marker-end="url(#arrowA)" />
-              <path d="M 890 140 L 902 140 L 902 65 L 918 65" stroke-dasharray="4 3" marker-end="url(#arrowA)" />
-              <line x1="970" y1="90" x2="970" y2="158" marker-end="url(#arrowA)" />
+            <g font-size="10" letter-spacing="0.08em" fill="var(--color-accent)">
+              <text x="60" y="22" text-anchor="middle">INPUTS</text>
+              <text x="330" y="22" text-anchor="middle">ORCHESTRATOR</text>
+              <text x="560" y="372" text-anchor="middle">REAL PRODUCTS — RETRIEVE, THEN RANK</text>
             </g>
-
+            <g stroke="currentColor" stroke-width="1.3" fill="none">
+              <line x1="120" y1="65" x2="146" y2="132" marker-end="url(#arrowA)" />
+              <line x1="120" y1="140" x2="146" y2="140" marker-end="url(#arrowA)" />
+              <line x1="120" y1="215" x2="146" y2="148" marker-end="url(#arrowA)" />
+              <line x1="236" y1="140" x2="256" y2="140" marker-end="url(#arrowA)" />
+              <line x1="356" y1="140" x2="376" y2="140" marker-end="url(#arrowA)" />
+              <line x1="426" y1="165" x2="426" y2="226" stroke-dasharray="4 3" marker-start="url(#arrowA)" marker-end="url(#arrowA)" />
+              <line x1="476" y1="140" x2="514" y2="85" marker-end="url(#arrowA)" />
+              <line x1="634" y1="70" x2="716" y2="70" marker-end="url(#arrowA)" />
+              <line x1="776" y1="95" x2="776" y2="186" marker-end="url(#arrowA)" />
+              <line x1="716" y1="215" x2="636" y2="215" marker-end="url(#arrowA)" />
+              <path d="M 576 190 L 576 98" stroke="var(--color-accent)" marker-end="url(#arrowA)" />
+              <path d="M 856 230 L 880 230 L 880 70 L 906 70" stroke-dasharray="4 3" marker-end="url(#arrowA)" />
+              <line x1="966" y1="95" x2="966" y2="186" marker-end="url(#arrowA)" />
+              <path d="M 966 240 L 966 330 L 120 330 L 120 392" stroke-dasharray="2 4" marker-end="url(#arrowA)" />
+            </g>
             <g text-anchor="middle" font-size="12">
-              <rect class="flow-box" x="0" y="40" width="60" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="App" data-desc="Your photos and style request come in here. While the agents work, every step streams back to the Fitting Room live." />
-              <text class="serif" x="30" y="69" font-size="13">App</text>
-              <rect class="flow-box" x="90" y="40" width="90" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Memory" data-desc="Remembers you between visits: your last Style DNA and lessons from what critics flagged before, stored in Firestore and loaded first." />
-              <text class="serif" x="135" y="61">Memory</text>
-              <text x="135" y="77" font-size="9" fill="var(--color-text-secondary)">recall · code</text>
-              <rect class="flow-box" x="210" y="40" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="StyleAnalyst" data-desc="Reads your photos the way a stylist reads a closet and builds your Style DNA, refining the one it remembers instead of starting over." />
-              <text class="serif" x="265" y="61">StyleAnalyst</text>
-              <text x="265" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
-              <rect class="flow-box" x="350" y="40" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Planner" data-desc="The strategist. Decides how to approach your request and which tools to call, with what arguments, before any look is drafted." />
-              <text class="serif" x="400" y="61">Planner</text>
-              <text x="400" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini · picks tools</text>
-              <rect class="flow-box" x="330" y="150" width="140" height="50" rx="3" fill="none" stroke="currentColor" stroke-dasharray="3 3"
-                data-title="Tools" data-desc="Plain code the Planner can call: searchCatalog narrows the catalog, splitBudget sets a price cap per category, recallMemory brings back past lessons." />
-              <text class="serif" x="400" y="171">Tools</text>
-              <text x="400" y="187" font-size="9" fill="var(--color-text-secondary)">catalog · budget · memory</text>
-              <rect x="490" y="15" width="400" height="232" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 3" />
-              <text x="690" y="32" font-size="10" letter-spacing="0.08em" fill="#cfa3ab">LOOP — UP TO 3 ROUNDS</text>
-              <rect class="flow-box" x="510" y="42" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="LookBuilder" data-desc="Drafts three complete looks from the Planner's shortlist and strategy, applying lessons from your history and fixing every issue from the last round." />
-              <text class="serif" x="565" y="63">LookBuilder</text>
-              <text x="565" y="79" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
-              <rect class="flow-box" x="750" y="42" width="120" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Rule check" data-desc="Pure code, no model: budget math, real product ids, a complete outfit, nothing from your avoid list, no duplicate looks. These facts are never left to an AI." />
-              <text class="serif" x="810" y="63">Rule check</text>
-              <text x="810" y="79" font-size="9" fill="var(--color-text-secondary)">code</text>
-              <rect class="flow-box" x="750" y="160" width="120" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Critic panel" data-desc="ColorCritic, OccasionCritic and StyleFitCritic review the same looks at the same time, each from its own angle, each naming concrete fixes." />
-              <text class="serif" x="810" y="181">Critic panel</text>
-              <text x="810" y="197" font-size="9" fill="var(--color-text-secondary)">3 critics in parallel</text>
-              <rect class="flow-box" x="510" y="160" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Judge" data-desc="Merges the three critics' verdicts and issues. A look only passes if every critic agrees and every hard rule passed; otherwise it goes back to LookBuilder." />
-              <text class="serif" x="565" y="181">Judge</text>
-              <text x="565" y="197" font-size="9" fill="var(--color-text-secondary)">code · final say</text>
-              <rect class="flow-box" x="920" y="40" width="100" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Presenter" data-desc="Writes a short stylist's note for each finished look: why it works for you and how to wear it." />
-              <text class="serif" x="970" y="61">Presenter</text>
-              <text x="970" y="77" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
-              <rect class="flow-box" x="915" y="160" width="110" height="50" rx="3" fill="#fdf5f6" stroke="currentColor"
-                data-title="Firestore" data-desc="Saves the finished look set, and updates your memory with your Style DNA and the lessons from this run for next time." />
-              <text class="serif" x="970" y="181">Firestore</text>
-              <text x="970" y="197" font-size="9" fill="var(--color-text-secondary)">looks + memory</text>
+              <rect class="flow-box" x="0" y="40" width="120" height="50" rx="6" fill="#ffffff" stroke="currentColor" data-title="VoiceParsing" data-desc="Gemini listens to the audio clip directly (no separate speech-to-text service), writes the transcript, and pulls out the occasion, budget, must-haves, things to avoid, formality (1–5) and weather." /><text class="serif" x="60.0" y="62.0">VoiceParsing</text><text x="60.0" y="78.0" font-size="9" fill="var(--color-text-secondary)">helper · Gemini audio</text>
+              <rect class="flow-box" x="0" y="115" width="120" height="50" rx="6" fill="#ffffff" stroke="currentColor" data-title="TextRequestParsing" data-desc="Turns a typed request (Add more Styles) into the same structured style request, so the agents never need to know whether you spoke or typed." /><text class="serif" x="60.0" y="137.0">TextRequestParsing</text><text x="60.0" y="153.0" font-size="9" fill="var(--color-text-secondary)">helper · Gemini</text>
+              <rect class="flow-box" x="0" y="190" width="120" height="50" rx="6" fill="#ffffff" stroke="currentColor" data-title="PhotoAnalysis" data-desc="Describes each Google Photos import: what you&#x27;re wearing, colors, silhouettes and style words. StyleAnalyst builds your Style DNA from these." /><text class="serif" x="60.0" y="212.0">PhotoAnalysis</text><text x="60.0" y="228.0" font-size="9" fill="var(--color-text-secondary)">helper · Gemini vision</text>
+              <rect class="flow-box" x="146" y="115" width="90" height="50" rx="6" fill="#f3efe9" stroke="currentColor" data-title="Memory" data-desc="Reads your last Style DNA and the lessons from earlier runs (which rules failed, how often), so each visit starts smarter than the last. If Firestore is unavailable the run continues with empty memory." /><text class="serif" x="191.0" y="137.0">Memory</text><text x="191.0" y="153.0" font-size="9" fill="var(--color-text-secondary)">recall · code</text>
+              <rect class="flow-box" x="256" y="115" width="100" height="50" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="StyleAnalyst" data-desc="Reads your photo analyses, your request and your memory, and writes one Style DNA profile: palette, silhouettes, style words, fit notes. It refines the remembered profile instead of starting over." /><text class="serif" x="306.0" y="137.0">StyleAnalyst</text><text x="306.0" y="153.0" font-size="9" fill="var(--color-text-secondary)">Gemini</text>
+              <rect class="flow-box" x="376" y="115" width="100" height="50" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="Planner" data-desc="Decides how to approach the request and asks for tool calls: searchCatalog (narrow the catalog), splitBudget (a price cap per category) and recallMemory. Plain code runs the tools; the model never touches the data." /><text class="serif" x="426.0" y="137.0">Planner</text><text x="426.0" y="153.0" font-size="9" fill="var(--color-text-secondary)">Gemini · picks tools</text>
+              <rect class="flow-box" x="361" y="228" width="130" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="3 3" data-title="Tools" data-desc="Plain code the Planner can call: searchCatalog narrows the catalog, splitBudget sets a price cap per category, recallMemory brings back past lessons." /><text class="serif" x="426.0" y="248.0">Tools</text><text x="426.0" y="264.0" font-size="9" fill="var(--color-text-secondary)">search · budget · memory</text>
+              <rect x="500" y="20" width="370" height="290" rx="8" fill="none" stroke="currentColor" stroke-dasharray="3 3" />
+              <text x="685" y="38" font-size="10" letter-spacing="0.08em" fill="var(--color-accent)">LOOP — UP TO 3 ROUNDS</text>
+              <rect class="flow-box" x="516" y="45" width="118" height="50" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="LookBuilder" data-desc="Puts together three wearable looks using only real product ids from the Planner&#x27;s shortlist, applying past lessons and fixing every issue the critics raised last round." /><text class="serif" x="575.0" y="67.0">LookBuilder</text><text x="575.0" y="83.0" font-size="9" fill="var(--color-text-secondary)">Gemini · 3 looks</text>
+              <rect class="flow-box" x="716" y="45" width="120" height="50" rx="6" fill="#f3efe9" stroke="currentColor" data-title="Rule check" data-desc="No model involved: budget total, real product ids, a complete outfit, nothing from your avoid list, no duplicate looks. Facts like these are never left to an AI." /><text class="serif" x="776.0" y="67.0">Rule check</text><text x="776.0" y="83.0" font-size="9" fill="var(--color-text-secondary)">code · 5 hard rules</text>
+              <rect class="flow-box" x="716" y="188" width="140" height="86" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="Critic panel" data-desc="ColorCritic, OccasionCritic and StyleFitCritic review the same looks at the same time (in parallel), each from its own angle, each naming concrete fixes." />
+              <text class="serif" x="786" y="208">Critic panel</text>
+              <text x="786" y="226" font-size="9" fill="var(--color-text-secondary)">3 Gemini critics in parallel</text>
+              <rect class="flow-box" x="724" y="234" width="40" height="30" rx="6" fill="#ffffff" stroke="currentColor" data-title="ColorCritic" data-desc="Reviews each look&#x27;s colors: do they work together, and do they suit your Style DNA palette? Names concrete fixes. Runs at the same time as the other two critics." /><text x="744.0" y="251.0" font-size="9">Color</text>
+              <rect class="flow-box" x="768" y="234" width="40" height="30" rx="6" fill="#ffffff" stroke="currentColor" data-title="OccasionCritic" data-desc="Checks that each look fits the occasion, the formality level and the weather you asked for." /><text x="788.0" y="251.0" font-size="9">Occ.</text>
+              <rect class="flow-box" x="812" y="234" width="40" height="30" rx="6" fill="#ffffff" stroke="currentColor" data-title="StyleFitCritic" data-desc="Compares each look with your photos and Style DNA: would you actually wear it?" /><text x="832.0" y="251.0" font-size="9">Fit</text>
+              <rect class="flow-box" x="516" y="190" width="120" height="50" rx="6" fill="#f3efe9" stroke="currentColor" data-title="Judge" data-desc="Merges the three critics&#x27; verdicts with the rule check. A look passes only if every critic agrees and every hard rule passed; otherwise the looks go back to LookBuilder (at most 3 rounds)." /><text class="serif" x="576.0" y="212.0">Judge</text><text x="576.0" y="228.0" font-size="9" fill="var(--color-text-secondary)">code · final say</text>
+              <rect class="flow-box" x="906" y="45" width="120" height="50" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="Presenter" data-desc="Explains why each finished look suits you and how to wear it." /><text class="serif" x="966.0" y="67.0">Presenter</text><text x="966.0" y="83.0" font-size="9" fill="var(--color-text-secondary)">Gemini · notes</text>
+              <rect class="flow-box" x="906" y="190" width="120" height="50" rx="6" fill="#f3efe9" stroke="currentColor" data-title="Memory · save" data-desc="Counts which rules failed this run, turns them into short lessons, and saves them with your Style DNA for the next run." /><text class="serif" x="966.0" y="212.0">Memory · save</text><text x="966.0" y="228.0" font-size="9" fill="var(--color-text-secondary)">code → Firestore</text>
+              <rect x="0" y="380" width="1120" height="200" rx="8" fill="none" stroke="currentColor" stroke-dasharray="3 3" />
+              <rect class="flow-box" x="20" y="395" width="196" height="60" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="Shop the Look" data-desc="Writes one Google Shopping search per piece of a look, runs them in parallel, keeps items within the budget, and has a Gemini Ranker score each match 1–10. Runs automatically under every look." /><text class="serif" x="118.0" y="422.0">Shop the Look</text><text x="118.0" y="438.0" font-size="9" fill="var(--color-text-secondary)">per look · Gemini Ranker</text>
+              <rect class="flow-box" x="240" y="395" width="196" height="60" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="Find Similar Styles" data-desc="StyleReader (Gemini vision) describes each liked item, code plans a few searches, Google Shopping returns candidates and a Gemini Ranker keeps the closest matches with a reason." /><text class="serif" x="338.0" y="422.0">Find Similar Styles</text><text x="338.0" y="438.0" font-size="9" fill="var(--color-text-secondary)">hearted items · Gemini</text>
+              <rect class="flow-box" x="460" y="395" width="196" height="60" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="StyleScout" data-desc="Vertex AI multimodal embeddings rank the catalog by visual similarity to a reference photo (pure math), then Gemini picks the matches that suit you and explains why." /><text class="serif" x="558.0" y="422.0">StyleScout</text><text x="558.0" y="438.0" font-size="9" fill="var(--color-text-secondary)">Vertex embeddings + Gemini</text>
+              <rect class="flow-box" x="680" y="395" width="196" height="60" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="ShopCurator" data-desc="Builds a shopper profile from My Closet, LookBuilder answers and past requests, filters the Shopify catalog, and has Gemini score the candidates. Code keeps at most 8 with a score of 5 or more." /><text class="serif" x="778.0" y="422.0">ShopCurator</text><text x="778.0" y="438.0" font-size="9" fill="var(--color-text-secondary)">Shopify catalog · Gemini</text>
+              <rect class="flow-box" x="900" y="395" width="200" height="60" rx="6" fill="#fbf8f4" stroke="currentColor" data-title="ShopScout" data-desc="Search for items runs your words on Google Shopping. Suggested for you has Gemini write up to 6 searches from your profile, picks 2 at random (so Shuffle gives new ideas), runs them and merges the results." /><text class="serif" x="1000.0" y="422.0">ShopScout</text><text x="1000.0" y="438.0" font-size="9" fill="var(--color-text-secondary)">search + suggestions · Gemini</text>
+              <rect class="flow-box" x="130" y="500" width="300" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="3 3" data-title="Google Shopping (SerpApi)" data-desc="Live product search used by Shop the Look, Find Similar Styles and ShopScout. Results are cached for 6 hours and limited per user per day." /><text class="serif" x="280.0" y="520.0">Google Shopping (SerpApi)</text><text x="280.0" y="536.0" font-size="9" fill="var(--color-text-secondary)">real stores · cached 6 h</text>
+              <rect class="flow-box" x="460" y="500" width="196" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="3 3" data-title="Vertex AI" data-desc="Vertex AI&#x27;s multimodal embeddings power StyleScout. Vertex AI virtual try-on draws the clothes on your photo (a model call, not an agent)." /><text class="serif" x="558.0" y="520.0">Vertex AI</text><text x="558.0" y="536.0" font-size="9" fill="var(--color-text-secondary)">embeddings · virtual try-on</text>
+              <rect class="flow-box" x="680" y="500" width="196" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="3 3" data-title="Shopify Mock Shop" data-desc="The live Shopify Mock Shop catalog behind the Shop page&#x27;s All products and ShopCurator&#x27;s picks." /><text class="serif" x="778.0" y="520.0">Shopify Mock Shop</text><text x="778.0" y="536.0" font-size="9" fill="var(--color-text-secondary)">catalog API</text>
             </g>
-            <text x="582" y="128" text-anchor="middle" font-size="9" fill="#cfa3ab">revise</text>
-            <text x="902" y="156" text-anchor="middle" font-size="9" fill="#cfa3ab">pass</text>
+            <g stroke="currentColor" stroke-width="1" fill="none" opacity="0.6">
+              <line x1="118" y1="455" x2="200" y2="498" marker-end="url(#arrowA)" />
+              <line x1="338" y1="455" x2="300" y2="498" marker-end="url(#arrowA)" />
+              <line x1="1000" y1="455" x2="430" y2="520" marker-end="url(#arrowA)" />
+              <line x1="558" y1="455" x2="558" y2="498" marker-end="url(#arrowA)" />
+              <line x1="778" y1="455" x2="778" y2="498" marker-end="url(#arrowA)" />
+            </g>
+            <text x="590" y="150" text-anchor="middle" font-size="9" fill="var(--color-accent)">revise</text>
+            <text x="880" y="150" text-anchor="middle" font-size="9" fill="var(--color-accent)" transform="rotate(-90 893 150)">pass</text>
+            <text x="540" y="323" text-anchor="middle" font-size="9" fill="var(--color-text-secondary)">finished looks feed Shop the Look</text>
           </svg>
           <div class="flow-tooltip" id="flowTooltip">
             <strong class="flow-tooltip-title"></strong>
@@ -245,7 +571,7 @@
         </div>
         </div>
         <p class="flow-scroll-hint">Swipe to see the full diagram →</p>
-        <figcaption class="flow-caption">A Planner chooses tools before anything is drafted, three specialist critics review every round in parallel, and the agents remember what they learned for your next visit. The final word always belongs to a hard rule check, never just a model's opinion. Hover or tap any step above to see what it does.</figcaption>
+        <figcaption class="flow-caption">Three helpers read your voice, text and photos. The Orchestrator's eleven agents plan, draft, check and critique up to three times, and the code Judge always has the final word. Five retrieval agents then find real products, ranking only what the stores returned. Hover or tap any box to see what it does.</figcaption>
       </figure>
     </div>
   </section>
@@ -259,22 +585,29 @@
           <h2>Not everything here thinks for itself</h2>
         </div>
       </div>
-      <div class="row g-5 split reveal">
-        <div class="col-lg-6 split-card">
-          <h4>API Endpoints</h4>
+      <div class="row g-4 split reveal">
+        <div class="col-lg-4 split-card">
+          <h4>Gemini decides taste</h4>
           <ul>
-            <li><b>P2 — Photo Check</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Makes sure your photo is runway-ready before anything else happens</span></li>
-            <li><b>A1 — Voice Style Request</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>The moment you tell Fitted what you're after, in your own words</span></li>
-            <li><b>A2 — Voice Refinement</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Carries what you said into the next round of looks</span></li>
+            <li><b>StyleAnalyst, Planner, LookBuilder</b><span class="desc">Read your style, choose a strategy and tools, draft the looks</span></li>
+            <li><b>Color, Occasion, StyleFit critics</b><span class="desc">Three opinions at once, each with concrete fixes</span></li>
+            <li><b>Presenter + the rankers</b><span class="desc">Explain each look; rank real products the stores returned</span></li>
           </ul>
         </div>
-        <div class="col-lg-6 split-card">
-          <h4>Agents &amp; Tools</h4>
+        <div class="col-lg-4 split-card">
+          <h4>Code decides facts</h4>
           <ul>
-            <li><b>StyleAnalyst</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Studies your photos to learn your style</span></li>
-            <li><b>LookBuilder</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Shops the catalog to put each look together</span></li>
-            <li><b>Critic panel + Judge</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Three critics weigh in at once; the Judge pairs their taste with hard rules that never bend</span></li>
-            <li><b>Presenter</b><span class="desc"><span class="sparkle-badge"><svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg></span>Tells you why each finished look works for you</span></li>
+            <li><b>Rule check</b><span class="desc">Budget math, real product ids, complete outfits, your avoid list</span></li>
+            <li><b>Judge</b><span class="desc">A look passes only when every critic and every rule agrees</span></li>
+            <li><b>Memory</b><span class="desc">Recalls and saves your Style DNA and lessons in Firestore</span></li>
+          </ul>
+        </div>
+        <div class="col-lg-4 split-card">
+          <h4>Single calls, not agents</h4>
+          <ul>
+            <li><b>Voice and text parsing</b><span class="desc">Gemini hears or reads your request; the audio itself is never stored</span></li>
+            <li><b>Photo analysis</b><span class="desc">Gemini describes each imported photo</span></li>
+            <li><b>Virtual try-on</b><span class="desc">Vertex AI draws the pieces on your photo or a sample model</span></li>
           </ul>
         </div>
       </div>
@@ -287,7 +620,7 @@
       <span class="eyebrow">Under the Hood</span>
       <h2>The real tools making it possible</h2>
       <p class="colophon">
-        Gemini&nbsp;API <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Identity&nbsp;Services <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Photos&nbsp;Picker <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Firestore <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Cloud&nbsp;Logging <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Analytics&nbsp;4 <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> MediaRecorder&nbsp;API <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Express <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Cloud&nbsp;Run
+        Gemini&nbsp;API <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Identity&nbsp;Services <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Photos&nbsp;Picker <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Vertex&nbsp;AI <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Shopping&nbsp;(SerpApi) <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Firestore <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Cloud&nbsp;Logging <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Google&nbsp;Analytics&nbsp;4 <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> MediaRecorder&nbsp;API <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Express <svg class="colophon-sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10Z" fill="currentColor"/></svg> Cloud&nbsp;Run
       </p>
     </div>
   </section>

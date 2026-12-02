@@ -162,7 +162,9 @@ export function useVoiceRecorder() {
       const audioBase64 = await blobToBase64(blob);
       if (session !== s.session) return;
       setStatus("parsing");
-      const { styleRequest: parsed } = await apiFetch("/api/audio/parse", {
+      // Signed in -> /parse (saved to Firestore); not signed in -> /parse-guest
+      // (nothing saved, a few free requests a day).
+      const { styleRequest: parsed } = await apiFetch(idToken ? "/api/audio/parse" : "/api/audio/parse-guest", {
         idToken,
         method: "POST",
         signal: controller.signal,

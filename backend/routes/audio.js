@@ -10,6 +10,11 @@
  *   400 bad/missing/short audio, 413 too large, 415 unsupported format,
  *   422 no speech heard, 429 Gemini busy, 502 Gemini failed/unreadable.
  *
+ * POST /api/audio/parse-guest
+ *   Same as /parse, for shoppers who aren't signed in: no account, so
+ *   nothing is saved to Firestore, and each IP address gets
+ *   GUEST_VOICE_DAILY_LIMIT recordings a day.
+ *
  * POST /api/audio/parse-text
  *   Body: { text } — the typed sibling of the above (see the Fitting
  *   Room's "Add more Styles" popup, AddStylesModal.jsx), for when the
@@ -25,6 +30,7 @@
  * replacement for it.
  */
 import { Router } from "express";
+import { consumeIpQuota } from "../services/usageLimits.js";
 import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
 import { parseVoiceRequest, parseTextRequest } from "../services/geminiService.js";
 
@@ -50,10 +56,8 @@ function checkUpload(audioBase64, type) {
 
 const cleanList = (list) => (Array.isArray(list) ? list.filter((item) => typeof item === "string" && item.trim()) : []);
 
-router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
-  req.user = { uid: "local-dev" };
-  next();
-} : verifyAuthToken, async (req, res) => {
+// Shared by /parse (signed in) and /parse-guest (not signed in).
+const handleParse = async (req, res) => {
   const { audioBase64, mimeType } = req.body || {};
   const type = String(mimeType || "").split(";")[0].trim().toLowerCase(); // drop ";codecs=..."
   const problem = checkUpload(audioBase64, type);
@@ -61,7 +65,7 @@ router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
 
   let result;
   try {
-    result = await parseVoiceRequest(req.user.uid, audioBase64, type);
+    result = await parseVoiceRequest(req.user?.uid || null, audioBase64, type);
   } catch (err) {
     console.error("Voice request parsing failed:", err.message); // real reason stays in the server log
     if (err.status === 429 || /\b429\b|quota|rate.?limit/i.test(err.message)) {
@@ -80,7 +84,22 @@ router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
     return res.status(422).json({ error: "We couldn't hear any speech in that recording. Please record again, closer to your microphone." });
   }
   res.json({ styleRequest: { ...result, budget: result.budget > 0 ? result.budget : 0, mustHaves: cleanList(result.mustHaves), avoid: cleanList(result.avoid) } });
-});
+};
+
+router.post("/parse", allowLocalVoiceTesting ? (req, _res, next) => {
+  req.user = { uid: "local-dev" };
+  next();
+} : verifyAuthToken, handleParse);
+
+const GUEST_VOICE_DAILY_LIMIT = Number(process.env.GUEST_VOICE_DAILY_LIMIT) || 5;
+router.post("/parse-guest", (req, res, next) => {
+  const quota = consumeIpQuota(req.ip, "guestVoice", GUEST_VOICE_DAILY_LIMIT);
+  if (!quota.allowed) {
+    return res.status(429).json({ error: `That's all ${GUEST_VOICE_DAILY_LIMIT} free voice requests for today. Sign in with Google to keep recording.` });
+  }
+  req.user = null;
+  next();
+}, handleParse);
 
 router.post("/parse-text", verifyAuthToken, async (req, res) => {
   try {
