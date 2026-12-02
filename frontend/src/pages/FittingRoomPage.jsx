@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import PhotoUploader from "../components/PhotoUploader.jsx";
 import PhotoStartCard from "../components/PhotoStartCard.jsx";
+import GooglePhotosModal from "../components/GooglePhotosModal.jsx";
+import TryOnSignInModal from "../components/TryOnSignInModal.jsx";
+import { requestGuestTryOn } from "../services/guestTryOnService.js";
 import SelectedProduct from "../components/SelectedProduct.jsx";
 import TryOnPanel from "../components/TryOnPanel.jsx";
 import CategoryFilter from "../components/CategoryFilter.jsx";
@@ -16,7 +19,7 @@ import AgentTracePanel from "../components/AgentTracePanel.jsx";
 import ClosetTray from "../components/ClosetTray.jsx";
 import { generateLooksLive } from "../services/agentStream.js";
 import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
 import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js";
 import { requestTextStyleRequest } from "../services/styleRequestService.js";
@@ -96,6 +99,7 @@ export default function FittingRoomPage({
   onToggleExternalItem,
   auth,
   photoAnalyses,
+  onAnalysesAdded = () => {},
   boards = [],
   onBoardsChange = () => {},
   savedLooks = [],
@@ -141,7 +145,14 @@ export default function FittingRoomPage({
   // the same reason -- it's imported from the Google Photos tab, not
   // owned by this page. ---
   const recorder = useVoiceRecorder();
-  const navigate = useNavigate(); // the start card's "Import from Google Photos" opens the Photos tab
+  // Popups: "Import from Google Photos" and the "Try it on" sign-in /
+  // sample-model choice for shoppers who aren't signed in.
+  const [isPhotosModalOpen, setIsPhotosModalOpen] = useState(false);
+  const [isTryOnAuthOpen, setIsTryOnAuthOpen] = useState(false);
+  // A sample model picked by a guest. While it is on the Stage, Try It On
+  // uses the guest route (POST /api/try-on/guest) instead of the signed-in one.
+  const [guestModel, setGuestModel] = useState(null);
+  const guestTryOnPending = useRef(false);
   // Scroll target for the "Get AI Style Recommendations" section --
   // AddStylesModal.jsx closes itself and scrolls here after a
   // successful parse, so the user lands on the result (or the hint
@@ -254,8 +265,45 @@ export default function FittingRoomPage({
   // one photo + one garment per call (see tryOnService.js) -- this is
   // how "try on more than one item" is built on top of that, at the
   // cost of one real, billed API call per item instead of one call total.
+  // Not signed in: try the first queued piece on the chosen sample model.
+  async function runGuestTryOn(model) {
+    const product = selectedProducts[0];
+    if (!product) return;
+    setTryOnStatus("loading");
+    setActiveStageView("front");
+    setImaginedAngles({});
+    setTryOnResult(null);
+    setTryOnStepLabel(selectedProducts.length > 1 ? `Trying on ${product.name} (sign in to layer several pieces)…` : null);
+    const result = await requestGuestTryOn({ modelId: model.id, product });
+    setTryOnStepLabel(null);
+    setTryOnResult(result);
+    setTryOnStatus("done");
+    if (result.success) {
+      trackEvent({ category: "API Request", action: "Called Virtual Try-On API", label: `Guest: ${product.name}` });
+    }
+  }
+
+  function handlePickSampleModel(model) {
+    setGuestModel(model);
+    onPhotoSelected(model.imageUrl);
+    setIsTryOnAuthOpen(false);
+    // Picked from the Try It On popup with pieces queued: run it right away.
+    if (guestTryOnPending.current && selectedProducts.length > 0) runGuestTryOn(model);
+    guestTryOnPending.current = false;
+  }
+
   async function handleTryOn() {
     if (selectedProducts.length === 0) return;
+
+    if (!auth.isSignedIn) {
+      if (guestModel && photo === guestModel.imageUrl) {
+        runGuestTryOn(guestModel);
+      } else {
+        guestTryOnPending.current = true;
+        setIsTryOnAuthOpen(true);
+      }
+      return;
+    }
 
     setTryOnStatus("loading");
     setActiveStageView("front");
@@ -600,13 +648,26 @@ export default function FittingRoomPage({
             onViewChange={handleStageViewChange}
             onProductDrop={handleProductDrop}
             uploadControl={
-              <PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} onImportFromGooglePhotos={() => navigate("/photos")} />
+              <PhotoUploader photo={photo} onPhotoSelected={onPhotoSelected} onImportFromGooglePhotos={() => setIsPhotosModalOpen(true)} />
             }
-            emptyState={<PhotoStartCard onPhotoSelected={onPhotoSelected} onOpenGooglePhotos={() => navigate("/photos")} />}
+            emptyState={
+              <PhotoStartCard
+                onPhotoSelected={onPhotoSelected}
+                onOpenGooglePhotos={() => setIsPhotosModalOpen(true)}
+                onUseSampleModel={auth.isSignedIn ? null : () => setIsTryOnAuthOpen(true)}
+              />
+            }
             recordControl={recordControl}
           />
         </div>
         <div className="fitting-room-queue-col">
+          {!auth.isSignedIn && (
+            <div className="queue-signin-card">
+              <p className="eyebrow">Sign in</p>
+              <p className="queue-signin-text">Sign in with Google to try clothes on your own photo, record requests and save looks.</p>
+              <GoogleSignInButton auth={auth} />
+            </div>
+          )}
           {!photo && <div className="queue-record-card">{recordControl}</div>}
           <SelectedProduct
             products={selectedProducts}
@@ -614,9 +675,28 @@ export default function FittingRoomPage({
             isSignedIn={auth.isSignedIn}
             onTryOn={handleTryOn}
             onRemove={handleRemoveProduct}
+            isGuestModel={Boolean(guestModel && photo === guestModel.imageUrl)}
           />
         </div>
       </div>
+
+      <GooglePhotosModal
+        isOpen={isPhotosModalOpen}
+        onClose={() => setIsPhotosModalOpen(false)}
+        auth={auth}
+        photoAnalyses={photoAnalyses}
+        onAnalysesAdded={onAnalysesAdded}
+        onPhotoSelected={onPhotoSelected}
+      />
+      <TryOnSignInModal
+        isOpen={isTryOnAuthOpen}
+        onClose={() => {
+          setIsTryOnAuthOpen(false);
+          guestTryOnPending.current = false;
+        }}
+        auth={auth}
+        onPickModel={handlePickSampleModel}
+      />
 
       <div className="fitting-room-heading fitting-room-section-heading">
         <h2>Virtual Fitting Room</h2>
@@ -789,7 +869,7 @@ export default function FittingRoomPage({
 
             {auth.isSignedIn && !canGenerateLooks && (
               <p className="style-request-status">
-                Import at least one photo from the <NavLink to="/photos">Google Photos</NavLink> tab and
+                Import at least one photo from the <NavLink to="/photos">Google Photo Library</NavLink> tab and
                 record a style request to generate looks.
               </p>
             )}

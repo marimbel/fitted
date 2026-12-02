@@ -27,7 +27,7 @@ export default function SpaTabs() {
         My Closet
       </NavLink>
       <NavLink to="/photos" className={({ isActive }) => `spa-tab${isActive ? " is-active" : ""}`}>
-        Google Photos
+        Google Photo Library
       </NavLink>
     </div>
   );

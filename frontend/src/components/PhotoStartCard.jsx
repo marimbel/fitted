@@ -12,19 +12,21 @@ import { trackEvent } from "../services/analytics.js";
  *      file is read in the browser with FileReader into a data URL; it is
  *      only sent to the server later, when they press "Try It On".
  *      A photo can also be dragged and dropped onto the card.
- *   2. Import from Google Photos -- opens the Google Photos tab, where the
- *      Photos Picker lets them choose specific photos.
+ *   2. Import from Google Photos -- opens a popup (GooglePhotosModal) to
+ *      sign in, allow access and choose photos with Google's Photos Picker.
+ *   (Not signed in, a third link offers Fitted's sample models.)
  *
  * Below the choices, an empty preview says where the photo will appear,
  * with tips for a photo that works well for virtual try-on.
  *
  * Props:
  *   onPhotoSelected(dataUrl)  - same callback PhotoUploader uses
- *   onOpenGooglePhotos()      - goes to the Google Photos tab
+ *   onOpenGooglePhotos()      - opens the Google Photos popup
+ *   onUseSampleModel()        - optional; opens the sample-model picker
  */
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export default function PhotoStartCard({ onPhotoSelected, onOpenGooglePhotos }) {
+export default function PhotoStartCard({ onPhotoSelected, onOpenGooglePhotos, onUseSampleModel }) {
   const fileInputRef = useRef(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [error, setError] = useState(null);
@@ -79,7 +81,7 @@ export default function PhotoStartCard({ onPhotoSelected, onOpenGooglePhotos }) 
         <span className="photo-start-badge">Photo required</span>
       </div>
       <h2 className="photo-start-title">Choose the photo you want to try on.</h2>
-      <p className="photo-start-sub">Use a photo from your computer or from Google Photos. Sign in to try clothes on it.</p>
+      <p className="photo-start-sub">Use a photo from your computer or from Google Photos.</p>
 
       <div className="photo-start-options">
         <button type="button" className="photo-option" onClick={() => fileInputRef.current?.click()}>
@@ -99,9 +101,19 @@ export default function PhotoStartCard({ onPhotoSelected, onOpenGooglePhotos }) 
           <span className="photo-option-icon photo-option-icon-g" aria-hidden="true">G</span>
           <span className="photo-option-title">Import from Google Photos</span>
           <span className="photo-option-meta">Choose only the photos you want to use.</span>
-          <span className="photo-option-link">Open Google Photos →</span>
+          <span className="photo-option-link">Import from Google →</span>
         </button>
       </div>
+
+      {onUseSampleModel && (
+        <p className="photo-start-sample">
+          No photo handy?{" "}
+          <button type="button" className="photo-start-sample-link" onClick={onUseSampleModel}>
+            Try clothes on a sample model
+          </button>{" "}
+          — no sign-in needed.
+        </p>
+      )}
 
       {error && <p className="style-request-error mb-0">{error}</p>}
       <p className="photo-start-note">

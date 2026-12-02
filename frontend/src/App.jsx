@@ -299,6 +299,7 @@ export default function App() {
                 onToggleExternalItem={handleToggleExternalItem}
                 auth={auth}
                 photoAnalyses={photoAnalyses}
+                onAnalysesAdded={handleAnalysesAdded}
                 boards={boards}
                 onBoardsChange={setBoards}
                 savedLooks={savedLooks}
