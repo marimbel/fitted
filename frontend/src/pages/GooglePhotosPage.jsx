@@ -44,14 +44,16 @@ export default function GooglePhotosPage({ auth, photoAnalyses, onAnalysesAdded,
   return (
     <div>
       <div className="fitting-room-heading">
-        <h1>Google Photos</h1>
-        <p>Bring in photos from your Google Photos library -- each one gets analyzed by Gemini and can be used in the Fitting Room or for AI style recommendations.</p>
+        <h1>Google Photo Library</h1>
+        <p>Photos you've brought in from Google Photos. Each one is analyzed by Gemini and can go on the Fitting Room Stage or feed your AI style recommendations.</p>
       </div>
 
       {!auth.isSignedIn ? (
         <div className="google-photos-empty">
           <p>Sign in with Google to import photos from your library.</p>
-          <GoogleSignInButton auth={auth} />
+          <div className="google-photos-signin">
+            <GoogleSignInButton auth={auth} />
+          </div>
         </div>
       ) : (
         <>

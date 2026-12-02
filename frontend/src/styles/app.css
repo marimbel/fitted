@@ -2588,3 +2588,266 @@
 .store-results .style-search-clear {
   white-space: nowrap;
 }
+
+/* =========================================================================
+   SIGN-IN CARD above the queue, the Google Photos popup and the
+   "Try it on" popup (sign in, or a sample model without signing in)
+   ========================================================================= */
+.queue-signin-card {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.queue-signin-card .eyebrow {
+  margin-bottom: 0.3rem;
+}
+
+.queue-signin-text {
+  font-size: 0.88rem;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.queue-signin-card .btn-fitted {
+  border-radius: 999px;
+}
+
+.google-photos-signin {
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.google-photos-signin .btn-fitted {
+  border-radius: 999px;
+}
+
+.photo-start-sample {
+  font-size: 0.88rem;
+  color: var(--color-text-secondary);
+  margin: var(--space-sm) 0 0 0;
+}
+
+.photo-start-sample-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #7d6a52;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Google Photos popup: 1 Sign in · 2 Allow access · 3 Choose photos */
+.photos-steps {
+  display: flex;
+  gap: var(--space-sm);
+  list-style: none;
+  padding: 0 0 var(--space-sm) 0;
+  margin: 0 0 var(--space-md) 0;
+  border-bottom: 1px solid var(--color-bg-secondary);
+  flex-wrap: wrap;
+}
+
+.photos-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.photos-steps li span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  font-size: 0.75rem;
+}
+
+.photos-steps li.is-current {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.photos-steps li.is-current span {
+  background-color: var(--color-dark);
+  border-color: var(--color-dark);
+  color: #ffffff;
+}
+
+.photos-steps li.is-done span {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.photos-step-body p {
+  color: var(--color-text-secondary);
+}
+
+.photos-recent-label {
+  margin-top: var(--space-md);
+}
+
+.photos-recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 0.5rem;
+}
+
+.photos-recent-item {
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  background: none;
+  cursor: pointer;
+}
+
+.photos-recent-item:hover {
+  border-color: var(--color-accent);
+}
+
+.photos-recent-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* "Try it on" popup */
+.fitted-modal-xl {
+  max-width: 920px;
+  text-align: left;
+}
+
+.tryon-auth-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) auto minmax(0, 1.4fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.tryon-auth-option .eyebrow {
+  margin-bottom: 0.25rem;
+}
+
+.tryon-auth-title {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  margin: 0 0 0.3rem 0;
+}
+
+.tryon-auth-text {
+  font-size: 0.88rem;
+  color: var(--color-text-secondary);
+}
+
+.tryon-auth-or {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+
+.tryon-auth-or::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background-color: var(--color-border);
+}
+
+.tryon-auth-or span {
+  position: relative;
+  background-color: var(--color-card);
+  padding: 0.3rem 0;
+}
+
+.sample-models {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.sample-model {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.sample-model:hover,
+.sample-model:focus-visible {
+  border-color: var(--color-dark);
+  transform: translateY(-1px);
+}
+
+.sample-model img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+}
+
+.sample-model span {
+  font-size: 0.75rem;
+  padding: 0.3rem 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .tryon-auth-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tryon-auth-or {
+    min-height: 24px;
+  }
+
+  .tryon-auth-or::before {
+    top: 50%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 1px;
+  }
+
+  .tryon-auth-or span {
+    padding: 0 0.6rem;
+  }
+
+  .sample-models {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.fitted-modal-xl .fitted-modal-title,
+.fitted-modal-lg .fitted-modal-title {
+  font-size: 1.6rem;
+  margin-bottom: var(--space-md);
+}
+
+.fitted-modal-xl .fitted-modal-title {
+  text-align: left;
+}
