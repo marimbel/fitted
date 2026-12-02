@@ -30,20 +30,200 @@
   margin-top: var(--space-md);
 }
 
+/* Each card has a front (name, type, one line) and a back (purpose,
+   input -> output, code location). Hover, keyboard focus (Tab) or a tap
+   on a phone fades the back in over the front. Pure CSS: :hover and
+   :focus-within, no JavaScript. */
 .agent-card {
+  position: relative;
+  height: 100%;
+  min-height: 270px;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  overflow: hidden;
+  text-align: left;
+  cursor: default;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.agent-card:hover,
+.agent-card:focus-visible {
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+/* A thin color bar shows the kind of agent. */
+.agent-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--color-accent);
+}
+
+.agent-card.is-code::before {
+  background-color: #5e7a6b;
+}
+
+.agent-card.is-helper::before {
+  background-color: #c9c3b8;
+}
+
+.agent-card-front {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  text-align: left;
+  gap: 0.45rem;
+  padding: var(--space-md);
+  height: 100%;
 }
 
-.agent-card:hover {
-  border-color: var(--color-accent);
+.agent-card-front h3 {
+  margin: 0;
 }
 
-.agent-card .pill {
+.agent-card-front p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+}
+
+.agent-kind {
   align-self: flex-start;
-  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.agent-card-more {
+  margin-top: auto;
+  font-size: 0.75rem;
+  color: var(--color-accent);
+}
+
+.agent-card-back {
+  position: absolute;
+  inset: 0;
+  padding: var(--space-md);
+  background-color: var(--color-dark);
+  color: #f3efe9;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.agent-card:hover .agent-card-back,
+.agent-card:focus .agent-card-back,
+.agent-card:focus-within .agent-card-back {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.agent-card-back-title {
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
+  color: #ffffff;
+}
+
+.agent-card-back p {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #f1ece4;
+  margin-bottom: 0.5rem;
+}
+
+.agent-card-back dl {
+  margin: 0;
+  font-size: 0.74rem;
+}
+
+.agent-card-back dt {
+  color: var(--color-accent);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 500;
+  margin-top: 0.3rem;
+}
+
+.agent-card-back dd {
+  margin: 0;
+  color: #d9d3c9;
+}
+
+.agent-card-back code {
+  color: #d9d3c9;
+  font-size: 0.72rem;
+}
+
+.agent-team {
+  margin-top: var(--space-xl);
+}
+
+.agent-team-head h3 {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  margin-bottom: 0.3rem;
+}
+
+.agent-team-count {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin-left: 0.4rem;
+}
+
+.agent-team-head p {
+  color: var(--color-text-secondary);
+  max-width: 760px;
+}
+
+.agent-team-intro {
+  color: var(--color-text-secondary);
+}
+
+.agent-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-sm);
+}
+
+.agent-legend .dot {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+  background-color: var(--color-accent);
+}
+
+.agent-legend .dot.is-code {
+  background-color: #5e7a6b;
+}
+
+.agent-legend .dot.is-helper {
+  background-color: #c9c3b8;
+}
+
+/* The full diagram is taller and wider than the old pipeline one. */
+.flow-figure-full .flow-wrap {
+  min-width: 980px;
 }
 
 /* ---- status pill (Implemented / Planned) ---- */

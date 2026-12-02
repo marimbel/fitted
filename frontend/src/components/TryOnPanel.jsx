@@ -56,6 +56,8 @@ import { useBackgroundRemoval } from "../hooks/useBackgroundRemoval.js";
  *                   switching views needs to kick off a new Gemini call
  *   emptyState    - optional rendered element (PhotoStartCard) shown in
  *                   place of the Stage until a photo is chosen
+ *   resultActions - optional rendered element shown under a finished
+ *                   try-on (e.g. "Save to Saved Looks")
  *   recordControl - optional rendered element shown above the color
  *                   swatches (the round "Record your style request" mic)
  *   onProductDrop - (productId) => void -- called when a ProductCard
@@ -87,6 +89,7 @@ export default function TryOnPanel({
   uploadControl,
   recordControl,
   emptyState,
+  resultActions,
   imaginedAngles = {},
   activeView = "front",
   onViewChange,
@@ -284,6 +287,8 @@ export default function TryOnPanel({
         )}
       </div>
       )}
+
+      {frontState === "result" && resultActions && <div className="try-on-result-actions">{resultActions}</div>}
 
       {showAngleTabs && (
         <div className="try-on-view-tabs" role="tablist" aria-label="Stage view">

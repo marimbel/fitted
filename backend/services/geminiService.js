@@ -244,8 +244,9 @@ export async function parseVoiceRequest(uid, audioBase64, mimeType = "audio/webm
   const describe = (firestorePath) =>
     describeGeminiCall({ label: "VoiceParsing", parts, schemaName: "styleRequestSchema", durationMs, firestorePath });
 
-  // Local tests have no signed-in account, so return the result without saving it to Firestore.
-  if (uid === "local-dev") return { ...styleRequest, geminiCall: describe(null) };
+  // Guests (uid null) and local tests have no account, so the result is
+  // returned without saving it to Firestore.
+  if (!uid || uid === "local-dev") return { ...styleRequest, geminiCall: describe(null) };
 
   const docRef = await db.collection(`users/${uid}/styleRequests`).add({
     ...styleRequest,

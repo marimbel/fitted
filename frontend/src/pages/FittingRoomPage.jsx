@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import PhotoUploader from "../components/PhotoUploader.jsx";
 import PhotoStartCard from "../components/PhotoStartCard.jsx";
 import GooglePhotosModal from "../components/GooglePhotosModal.jsx";
 import TryOnSignInModal from "../components/TryOnSignInModal.jsx";
 import { requestGuestTryOn } from "../services/guestTryOnService.js";
+import { saveTryOnLook } from "../services/savedTryOnStore.js";
 import SelectedProduct from "../components/SelectedProduct.jsx";
 import TryOnPanel from "../components/TryOnPanel.jsx";
 import CategoryFilter from "../components/CategoryFilter.jsx";
@@ -153,6 +154,25 @@ export default function FittingRoomPage({
   // uses the guest route (POST /api/try-on/guest) instead of the signed-in one.
   const [guestModel, setGuestModel] = useState(null);
   const guestTryOnPending = useRef(false);
+  // The try-on result currently saved to Saved Looks (so the button can say "Saved").
+  const [savedResultImage, setSavedResultImage] = useState(null);
+  const [saveLookError, setSaveLookError] = useState(null);
+
+  async function handleSaveTryOnLook() {
+    if (!tryOnResult?.imageDataUrl) return;
+    setSaveLookError(null);
+    try {
+      await saveTryOnLook({
+        imageDataUrl: tryOnResult.imageDataUrl,
+        products: tryOnResult.products || selectedProducts,
+        modelLabel: guestModel && photo === guestModel.imageUrl ? guestModel.label : null,
+      });
+      setSavedResultImage(tryOnResult.imageDataUrl);
+      trackEvent({ category: "Engagement", action: "Saved Try-On Look" });
+    } catch {
+      setSaveLookError("This browser blocked saving. Try downloading the image instead.");
+    }
+  }
   // Scroll target for the "Get AI Style Recommendations" section --
   // AddStylesModal.jsx closes itself and scrolls here after a
   // successful parse, so the user lands on the result (or the hint
@@ -276,7 +296,7 @@ export default function FittingRoomPage({
     setTryOnStepLabel(selectedProducts.length > 1 ? `Trying on ${product.name} (sign in to layer several pieces)…` : null);
     const result = await requestGuestTryOn({ modelId: model.id, product });
     setTryOnStepLabel(null);
-    setTryOnResult(result);
+    setTryOnResult({ ...result, products: [product] }); // only the first piece is used for guests
     setTryOnStatus("done");
     if (result.success) {
       trackEvent({ category: "API Request", action: "Called Virtual Try-On API", label: `Guest: ${product.name}` });
@@ -492,11 +512,10 @@ export default function FittingRoomPage({
   // unmodified) already does the recording + Gemini parsing; this just
   // adds the same reveal/auto-generate behavior the text path gets,
   // instead of the bottom section's plain `setStyleRequest`.
+  // The popup shares the page's recorder, so the mic's handleVoiceParsed
+  // (above) already searches for the request -- the popup just closes.
   function handleAddStylesVoiceParsed(parsed) {
-    setStyleRequest(parsed);
-    setStyleSearchTerm(parsed.rawTranscript || "");
-    setIsAddStylesOpen(false);
-    runStoreSearch(parsed.rawTranscript || [parsed.occasion, ...(parsed.mustHaves || [])].filter(Boolean).join(" "));
+    if (parsed) setIsAddStylesOpen(false);
   }
 
   // ExploreStyleModal's "Explore by Style" path: the chosen archetype's
@@ -577,16 +596,19 @@ export default function FittingRoomPage({
 
   // The round "Record your style request" mic. It sits above the Stage's
   // color swatches once there's a photo, and beside the queue before that.
+  // A finished voice request (signed in or not) also searches real stores
+  // and filters the rack, so speaking works like typing in "Add more Styles".
+  const handleVoiceParsed = useCallback((parsed) => {
+    setStyleRequest(parsed);
+    if (!parsed) return;
+    const words = parsed.rawTranscript || [parsed.occasion, ...(parsed.mustHaves || [])].filter(Boolean).join(" ");
+    setStyleSearchTerm(words);
+    runStoreSearch(words);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.idToken, auth.isSignedIn]);
+
   const recordControl = (
-    <StyleRequestRecorder
-      variant="mic"
-      recorder={recorder}
-      idToken={auth.idToken}
-      onParsed={setStyleRequest}
-      onNeedSignIn={
-        auth.isSignedIn ? undefined : () => aiRecommendationsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-      }
-    />
+    <StyleRequestRecorder variant="mic" recorder={recorder} idToken={auth.isSignedIn ? auth.idToken : null} onParsed={handleVoiceParsed} />
   );
 
   return (
@@ -658,6 +680,24 @@ export default function FittingRoomPage({
               />
             }
             recordControl={recordControl}
+            resultActions={
+              <>
+                <button
+                  type="button"
+                  className="btn-fitted btn-dark btn-rounded"
+                  onClick={handleSaveTryOnLook}
+                  disabled={savedResultImage === tryOnResult?.imageDataUrl}
+                >
+                  {savedResultImage === tryOnResult?.imageDataUrl ? "✓ Saved to Saved Looks" : "Save to Saved Looks"}
+                </button>
+                {savedResultImage === tryOnResult?.imageDataUrl && (
+                  <NavLink to="/saved-looks" className="try-on-result-link">
+                    View Saved Looks →
+                  </NavLink>
+                )}
+                {saveLookError && <span className="style-request-error">{saveLookError}</span>}
+              </>
+            }
           />
         </div>
         <div className="fitting-room-queue-col">
@@ -813,7 +853,7 @@ export default function FittingRoomPage({
         onClose={() => setIsAddStylesOpen(false)}
         onTextSubmit={handleAddStylesTextSubmit}
         recorder={recorder}
-        idToken={auth.idToken}
+        idToken={auth.isSignedIn ? auth.idToken : null}
         isSignedIn={auth.isSignedIn}
         onVoiceParsed={handleAddStylesVoiceParsed}
       />

@@ -10,6 +10,7 @@ import ShopPage from "./pages/ShopPage.jsx";
 import MyLooksPage from "./pages/MyLooksPage.jsx";
 import SiteFooter from "./components/SiteFooter.jsx";
 import GooglePhotosPage from "./pages/GooglePhotosPage.jsx";
+import SavedLooksPage from "./pages/SavedLooksPage.jsx";
 import { useGoogleAuth } from "./hooks/useGoogleAuth.js";
 import { trackPageview, trackEvent } from "./services/analytics.js";
 import { apiFetch } from "./services/apiClient.js";
@@ -337,6 +338,7 @@ export default function App() {
               />
             }
           />
+          <Route path="/saved-looks" element={<SavedLooksPage onSetSelectedProducts={handleSetSelectedProducts} />} />
           <Route
             path="/my-looks"
             element={
