@@ -19,6 +19,7 @@
  * looks or running StyleScout.
  */
 import { apiFetch } from "./apiClient.js";
+import { withAgent } from "./agentActivity.js";
 
 export async function requestTryOn({ idToken, photo, product }) {
   if (!photo) {
@@ -30,14 +31,17 @@ export async function requestTryOn({ idToken, photo, product }) {
     // the next item's input when several pieces are layered), can be over
     // the server's request limit -- shrink to a JPEG of at most 1600px first.
     const personImage = await shrinkDataUrl(photo);
-    const { imageBase64, mimeType } = await apiFetch("/api/try-on", {
-      idToken,
-      method: "POST",
-      body: JSON.stringify({
-        personImageBase64: toBase64Body(personImage),
-        productImageUrl: product.image,
+    const { imageBase64, mimeType } = await withAgent("Virtual Try-On", () =>
+      apiFetch("/api/try-on", {
+        idToken,
+        method: "POST",
+        body: JSON.stringify({
+          personImageBase64: toBase64Body(personImage),
+          productImageUrl: product.image,
+        }),
       }),
-    });
+      { doing: `drawing ${product.name} on your photo` }
+    );
     return { success: true, imageDataUrl: `data:${mimeType};base64,${imageBase64}` };
   } catch (err) {
     // The Stage shows this error in place of the generated image

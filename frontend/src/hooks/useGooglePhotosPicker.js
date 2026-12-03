@@ -14,6 +14,7 @@
  */
 import { useCallback, useState } from "react";
 import { apiFetch } from "../services/apiClient.js";
+import { withAgent } from "../services/agentActivity.js";
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_POLLS = 30; // ~1 minute total
@@ -65,11 +66,13 @@ export function useGooglePhotosPicker({ idToken, accessToken }) {
       }
 
       setStatus("analyzing");
-      const { analyses: newAnalyses } = await apiFetch("/api/photos/analyze", {
-        idToken,
-        method: "POST",
-        body: JSON.stringify({ accessToken, sessionId: session.id }),
-      });
+      const { analyses: newAnalyses } = await withAgent("PhotoAnalysis", () =>
+        apiFetch("/api/photos/analyze", {
+          idToken,
+          method: "POST",
+          body: JSON.stringify({ accessToken, sessionId: session.id }),
+        })
+      );
 
       setAnalyses(newAnalyses);
       setStatus("done");

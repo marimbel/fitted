@@ -2990,3 +2990,153 @@
   cursor: pointer;
   margin-left: auto;
 }
+
+/* =========================================================================
+   AGENT ACTIVITY POPUPS (AgentActivityToasts.jsx) -- "Agent StyleAnalyst
+   is building your Style DNA", bottom-right, above everything but modals.
+   ========================================================================= */
+.agent-toasts {
+  position: fixed;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(360px, calc(100vw - 2 * var(--space-md)));
+  pointer-events: none;
+}
+
+.agent-toast {
+  pointer-events: auto;
+  background-color: var(--color-dark);
+  color: #f3efe9;
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem 0.8rem;
+  box-shadow: 0 10px 30px rgba(36, 36, 36, 0.22);
+  border-left: 3px solid var(--color-accent);
+  animation: agent-toast-in 0.22s ease-out;
+}
+
+.agent-toast.is-done {
+  border-left-color: #8fae9b;
+}
+
+.agent-toast.is-failed {
+  border-left-color: #c98b7b;
+}
+
+@keyframes agent-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.agent-toast-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.agent-toast-kind {
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.agent-toast-state {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.75rem;
+  color: #d9d3c9;
+}
+
+.agent-toast-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: agent-toast-spin 0.8s linear infinite;
+}
+
+@keyframes agent-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.agent-toast-close {
+  background: none;
+  border: none;
+  color: #bdb6ab;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 0 0 0.25rem;
+  cursor: pointer;
+}
+
+.agent-toast-line {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: #efe9df;
+}
+
+.agent-toast-line strong {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.agent-toast-purpose {
+  margin: 0.3rem 0 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #d6cfc4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-toast,
+  .agent-toast-spinner {
+    animation: none;
+  }
+}
+
+/* "How your looks are made" note and the Style DNA card */
+.agent-note,
+.style-dna-card {
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background-color: var(--color-card);
+  font-size: 0.88rem;
+}
+
+.agent-note .eyebrow,
+.style-dna-card .eyebrow {
+  margin-bottom: 0.3rem;
+}
+
+.agent-note p:last-child,
+.style-dna-card p:last-child {
+  margin-bottom: 0;
+}
+
+.style-dna-card p {
+  margin-bottom: 0.3rem;
+}
+
+.style-dna-notes {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}

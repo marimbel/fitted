@@ -5,6 +5,8 @@ import GooglePhotosModal from "../components/GooglePhotosModal.jsx";
 import TryOnSignInModal from "../components/TryOnSignInModal.jsx";
 import { requestGuestTryOn } from "../services/guestTryOnService.js";
 import { saveTryOnLook } from "../services/savedTryOnStore.js";
+import { startAgent, finishAgent } from "../services/agentActivity.js";
+import { AGENT_INFO } from "../data/agentInfo.js";
 import SelectedProduct from "../components/SelectedProduct.jsx";
 import TryOnPanel from "../components/TryOnPanel.jsx";
 import CategoryFilter from "../components/CategoryFilter.jsx";
@@ -23,7 +25,7 @@ import StyleScoutResultsPanel from "../components/StyleScoutResultsPanel.jsx";
 import { NavLink } from "react-router-dom";
 import { CATEGORIES, PRODUCTS } from "../data/products.js";
 import { requestTryOn, requestImaginedAngle } from "../services/tryOnService.js";
-import { requestTextStyleRequest } from "../services/styleRequestService.js";
+import { requestTextStyleRequest, buildRequestFromPastSearches } from "../services/styleRequestService.js";
 import { requestStyleScoutByArchetype } from "../services/styleScoutService.js";
 import { savePreferences } from "../services/profileService.js";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder.js";
@@ -396,6 +398,39 @@ export default function FittingRoomPage({
     }
   }
 
+  // The pipeline streams steps named "Memory", "StyleAnalyst", "CriticPanel"...;
+  // these turn them into the popup's agent name and sentence.
+  const activePopup = useRef(null);
+  function popupKey(event) {
+    if (event.agent === "Memory") return /save/i.test(event.action) ? "Memory · save" : "Memory · recall";
+    return event.agent;
+  }
+  function popupDoing(event) {
+    const round = /round (\d+)/.exec(event.action || "");
+    const base = AGENT_INFO[popupKey(event)]?.doing;
+    return base && round && Number(round[1]) > 1 ? `${base} (round ${round[1]})` : base;
+  }
+
+  // "Recommend looks based on my past searches": merge the last few saved
+  // requests into one and run the same agent pipeline with it.
+  const [pastSearchStatus, setPastSearchStatus] = useState(null);
+  async function handleRecommendFromPastSearches() {
+    setPastSearchStatus("Loading your past searches…");
+    try {
+      const merged = await buildRequestFromPastSearches({ idToken: auth.idToken });
+      if (!merged) {
+        setPastSearchStatus("No past searches yet. Record or type a request first.");
+        return;
+      }
+      setPastSearchStatus(null);
+      setStyleRequest(merged);
+      trackEvent({ category: "API Request", action: "Called Gemini API", label: "Looks From Past Searches" });
+      handleGenerateLooks(merged);
+    } catch (err) {
+      setPastSearchStatus(err.message);
+    }
+  }
+
   async function handleGenerateLooks(requestOverride) {
     // `requestOverride` lets a style request that was JUST parsed (see
     // handleAddStylesSubmitted below) be used immediately, instead of
@@ -422,10 +457,16 @@ export default function FittingRoomPage({
         photoAnalyses,
         styleRequest: effectiveRequest,
         onEvent: (event) => {
-          if (event.type === "step-start") setCurrentAgentStep({ agent: event.agent, action: event.action });
+          if (event.type === "step-start") {
+            setCurrentAgentStep({ agent: event.agent, action: event.action });
+            // One agent-activity popup per step ("Agent StyleAnalyst is building your Style DNA").
+            activePopup.current = startAgent(popupKey(event), { doing: popupDoing(event) });
+          }
           if (event.type === "step") {
             setCurrentAgentStep(null);
             setAgentSteps((current) => [...current, event]);
+            finishAgent(activePopup.current, { ok: !event.error });
+            activePopup.current = null;
           }
         },
       });
@@ -438,6 +479,8 @@ export default function FittingRoomPage({
         durationMs: Date.now() - startedAt,
       });
     } catch (err) {
+      finishAgent(activePopup.current, { ok: false });
+      activePopup.current = null;
       setLookError(err.message);
       setLookStatus("error");
       logError("looks_generate_failed", err);
@@ -907,11 +950,52 @@ export default function FittingRoomPage({
               </button>
             )}
 
+            {auth.isSignedIn && (
+              <button
+                type="button"
+                className="btn-fitted btn-outline w-100 mt-2"
+                onClick={handleRecommendFromPastSearches}
+                disabled={photoAnalyses.length === 0 || lookStatus === "loading"}
+              >
+                Recommend looks based on my past searches
+              </button>
+            )}
+            {pastSearchStatus && <p className="style-request-status">{pastSearchStatus}</p>}
+
             {auth.isSignedIn && !canGenerateLooks && (
               <p className="style-request-status">
-                Import at least one photo from the <NavLink to="/photos">Google Photo Library</NavLink> tab and
-                record a style request to generate looks.
+                Import at least one photo from Google Photos and record a style request (or use your past searches) to generate looks.
               </p>
+            )}
+
+            <div className="agent-note">
+              <p className="eyebrow">How your looks are made</p>
+              <p>
+                <strong>StyleAnalyst</strong> builds your Style DNA from your photos, your request and what it remembers. The Planner,
+                LookBuilder, three critics and the Judge then turn it into three checked looks, and Shop the Look finds real products.
+              </p>
+            </div>
+
+            {lookResult?.styleDna && (
+              <div className="style-dna-card">
+                <p className="eyebrow">Your Style DNA · built by StyleAnalyst</p>
+                {lookResult.styleDna.styleKeywords?.length > 0 && (
+                  <p>
+                    <strong>Style:</strong> {lookResult.styleDna.styleKeywords.join(", ")}
+                  </p>
+                )}
+                {lookResult.styleDna.preferredColors?.length > 0 && (
+                  <p>
+                    <strong>Colors:</strong> {lookResult.styleDna.preferredColors.join(", ")}
+                  </p>
+                )}
+                {lookResult.styleDna.formalityRange && (
+                  <p>
+                    <strong>Formality:</strong> {lookResult.styleDna.formalityRange.min}–{lookResult.styleDna.formalityRange.max} of 5
+                  </p>
+                )}
+                {lookResult.styleDna.notes && <p className="style-dna-notes">{lookResult.styleDna.notes}</p>}
+              </div>
             )}
           </div>
 

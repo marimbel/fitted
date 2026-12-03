@@ -16,11 +16,14 @@
  * catalog piece.
  */
 import { apiFetch } from "./apiClient.js";
+import { withAgent } from "./agentActivity.js";
 
 const DISCOVER_CACHE_KEY = "fitted.shopDiscover";
 
 export async function searchStores({ idToken, query }) {
-  return apiFetch("/api/shop/search", { idToken, method: "POST", body: JSON.stringify({ query }) });
+  return withAgent("ShopScout", () => apiFetch("/api/shop/search", { idToken, method: "POST", body: JSON.stringify({ query }) }), {
+    doing: `searching real stores for “${query}”`,
+  });
 }
 
 export function readCachedDiscover() {
@@ -32,11 +35,11 @@ export function readCachedDiscover() {
 }
 
 export async function discoverItems({ idToken, closetItems }) {
-  const result = await apiFetch("/api/shop/discover", {
+  const result = await withAgent("ShopScout", () => apiFetch("/api/shop/discover", {
     idToken,
     method: "POST",
     body: JSON.stringify({ closetItems: closetItems.map(({ id, name, category, price }) => ({ id, name, category, price })) }),
-  });
+  }), { doing: "planning searches from your closet and past requests" });
   try {
     window.sessionStorage.setItem(DISCOVER_CACHE_KEY, JSON.stringify(result));
   } catch {

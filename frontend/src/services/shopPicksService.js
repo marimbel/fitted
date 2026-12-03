@@ -11,6 +11,7 @@
  * closet changed or the user presses "Refresh picks".
  */
 import { apiFetch } from "./apiClient.js";
+import { withAgent } from "./agentActivity.js";
 
 const CACHE_PREFIX = "fitted.shopPicks.";
 
@@ -27,13 +28,13 @@ export function readCachedPicks(closetItems) {
 }
 
 export async function requestShopPicks({ idToken, closetItems }) {
-  const result = await apiFetch("/api/shop/picks", {
+  const result = await withAgent("ShopCurator", () => apiFetch("/api/shop/picks", {
     idToken,
     method: "POST",
     body: JSON.stringify({
       closetItems: closetItems.map(({ id, name, category, price }) => ({ id, name, category, price })),
     }),
-  });
+  }));
   try {
     window.sessionStorage.setItem(cacheKey(closetItems), JSON.stringify(result));
   } catch {
