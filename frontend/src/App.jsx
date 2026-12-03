@@ -9,6 +9,7 @@ import FittingRoomPage from "./pages/FittingRoomPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import MyLooksPage from "./pages/MyLooksPage.jsx";
 import SiteFooter from "./components/SiteFooter.jsx";
+import AgentActivityToasts from "./components/AgentActivityToasts.jsx";
 import GooglePhotosPage from "./pages/GooglePhotosPage.jsx";
 import SavedLooksPage from "./pages/SavedLooksPage.jsx";
 import { useGoogleAuth } from "./hooks/useGoogleAuth.js";
@@ -362,6 +363,8 @@ export default function App() {
           />
         </Routes>
       </div>
+      {/* Names each agent while it works (services/agentActivity.js). */}
+      <AgentActivityToasts />
       <SiteFooter />
     </HashRouter>
   );

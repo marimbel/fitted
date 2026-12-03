@@ -15,6 +15,7 @@
 import { trackEvent } from "../services/analytics.js";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../services/apiClient.js";
+import { withAgent } from "../services/agentActivity.js";
 
 const MAX_SECONDS = 60;
 // First format the browser supports wins (Chrome: webm, Safari: mp4).
@@ -164,12 +165,14 @@ export function useVoiceRecorder() {
       setStatus("parsing");
       // Signed in -> /parse (saved to Firestore); not signed in -> /parse-guest
       // (nothing saved, a few free requests a day).
-      const { styleRequest: parsed } = await apiFetch(idToken ? "/api/audio/parse" : "/api/audio/parse-guest", {
-        idToken,
-        method: "POST",
-        signal: controller.signal,
-        body: JSON.stringify({ audioBase64, mimeType: blob.type }),
-      });
+      const { styleRequest: parsed } = await withAgent("VoiceParsing", () =>
+        apiFetch(idToken ? "/api/audio/parse" : "/api/audio/parse-guest", {
+          idToken,
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify({ audioBase64, mimeType: blob.type }),
+        })
+      );
       if (session !== s.session) return;
       s.busy = false;
       setStyleRequest(parsed);

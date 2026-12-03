@@ -9,6 +9,7 @@
  * reference image StyleScout searches the catalog against.
  */
 import { apiFetch } from "./apiClient.js";
+import { withAgent } from "./agentActivity.js";
 
 /**
  * Fetches a same-origin image (one of our own /images/... files) and
@@ -29,10 +30,12 @@ async function imageUrlToBase64(url) {
 }
 
 export async function requestStyleScoutByArchetype({ idToken, archetypeImageUrl, styleDna, styleRequest }) {
-  const imageBase64 = await imageUrlToBase64(archetypeImageUrl);
-  return apiFetch("/api/style-search", {
-    idToken,
-    method: "POST",
-    body: JSON.stringify({ imageBase64, styleDna, styleRequest }),
+  return withAgent("StyleScout", async () => {
+    const imageBase64 = await imageUrlToBase64(archetypeImageUrl);
+    return apiFetch("/api/style-search", {
+      idToken,
+      method: "POST",
+      body: JSON.stringify({ imageBase64, styleDna, styleRequest }),
+    });
   });
 }

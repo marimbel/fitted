@@ -1,4 +1,5 @@
 import { apiFetch } from "./apiClient.js";
+import { withAgent } from "./agentActivity.js";
 
 /**
  * findSimilarService.js
@@ -9,7 +10,7 @@ import { apiFetch } from "./apiClient.js";
  * Returns { groups, summary, searchesUsed, trace }.
  */
 export async function requestFindSimilar({ idToken, likedItems }) {
-  return apiFetch("/api/similar-styles", {
+  return withAgent("Find Similar Styles", () => apiFetch("/api/similar-styles", {
     idToken,
     method: "POST",
     body: JSON.stringify({
@@ -20,5 +21,5 @@ export async function requestFindSimilar({ idToken, likedItems }) {
         image: image ? new URL(image, window.location.origin).href : "",
       })),
     }),
-  });
+  }));
 }

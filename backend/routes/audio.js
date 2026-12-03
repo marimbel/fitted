@@ -15,6 +15,10 @@
  *   nothing is saved to Firestore, and each IP address gets
  *   GUEST_VOICE_DAILY_LIMIT recordings a day.
  *
+ * GET /api/audio/recent
+ *   The signed-in user's last few parsed requests (users/{uid}/styleRequests),
+ *   newest first -- for "Recommend looks based on my past searches".
+ *
  * POST /api/audio/parse-text
  *   Body: { text } — the typed sibling of the above (see the Fitting
  *   Room's "Add more Styles" popup, AddStylesModal.jsx), for when the
@@ -32,6 +36,7 @@
 import { Router } from "express";
 import { consumeIpQuota } from "../services/usageLimits.js";
 import { verifyAuthToken } from "../middleware/verifyAuthToken.js";
+import { db } from "../config/firestore.js";
 import { parseVoiceRequest, parseTextRequest } from "../services/geminiService.js";
 
 const router = Router();
@@ -110,6 +115,19 @@ router.post("/parse-text", verifyAuthToken, async (req, res) => {
     res.json({ styleRequest });
   } catch (err) {
     res.status(502).json({ error: err.message });
+  }
+});
+
+router.get("/recent", verifyAuthToken, async (req, res) => {
+  try {
+    const snap = await db.collection(`users/${req.user.uid}/styleRequests`).orderBy("parsedAt", "desc").limit(5).get();
+    const requests = snap.docs.map((doc) => {
+      const { rawTranscript = "", occasion = "", budget = 0, mustHaves = [], avoid = [], formality = 3, weather = "", parsedAt } = doc.data();
+      return { id: doc.id, rawTranscript, occasion, budget, mustHaves, avoid, formality, weather, parsedAt };
+    });
+    res.json({ requests });
+  } catch (err) {
+    res.status(502).json({ error: "Couldn't load your past searches. Please try again." });
   }
 });
 
