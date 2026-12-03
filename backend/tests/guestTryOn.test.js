@@ -29,3 +29,9 @@ test("sample models: only known ids, and every file exists", async () => {
     assert.ok(base64.length > 1000);
   }
 });
+
+import { friendlyAngleError } from "../services/imaginedAngleService.js";
+test("imagined-angle quota errors become a short message", () => {
+  assert.match(friendlyAngleError(new Error("[429 Too Many Requests] You exceeded your current quota")), /out of quota/);
+  assert.equal(friendlyAngleError(new Error("Unknown angle")), "Unknown angle");
+});
