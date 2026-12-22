@@ -101,12 +101,21 @@ app.use((err, req, res, next) =>
 // simply finds nothing and every request falls through to the 404
 // below, same as if this block weren't here at all.
 //
-// Fitted is a multi-page app (home/about/contact/app/login), not a
+// Fitted is a multi-page app (app/login/about/contact/...), not a
 // single-page app with client-side routing on the server side, so no
 // catch-all "serve index.html for everything" route is needed --
 // express.static already serves /about.html, /app.html, etc. by their
-// real filenames, and "/" automatically serves index.html.
+// real filenames; "/" is redirected to the app just below.
 const frontendDist = path.join(__dirname, "../frontend/dist");
+
+// There is no marketing home page any more: the app is the front door.
+// "/" and the retired pages redirect to it, so old links and bookmarks
+// (including /index.html and /architecture.html) still land somewhere useful.
+app.get(["/", "/index.html", "/architecture.html"], (req, res) => {
+  const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+  res.redirect(302, "/app.html" + query);
+});
+
 app.use(express.static(frontendDist));
 
 app.listen(PORT, () => {
