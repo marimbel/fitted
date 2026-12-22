@@ -1,7 +1,7 @@
 /**
  * main.js
  * Shared vanilla-JS behavior loaded on every traditional HTML page
- * (Home, About, Contact). Two small, easy-to-explain interactions:
+ * (About, Contact, Inspiration, Privacy, Terms). Two small, easy-to-explain interactions:
  *
  *   1. Active-link highlighting in the navbar based on the current page.
  *   2. A scroll-triggered "reveal" animation using IntersectionObserver.
@@ -20,7 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
  * page's file name, so the user can see where they are in the site.
  */
 function highlightActiveNavLink() {
-  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  const currentPage = window.location.pathname.split("/").pop() || "app.html";
   const navLinks = document.querySelectorAll(".fitted-navbar .nav-link");
 
   navLinks.forEach((link) => {

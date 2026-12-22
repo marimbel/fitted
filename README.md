@@ -70,10 +70,8 @@ for its architecture):
 ```
 fitted/
 ├── frontend/                  # Everything described in this README
-│   ├── index.html              # Home (static HTML/CSS/JS)
 │   ├── about.html               # About (static HTML/CSS/JS)
 │   ├── contact.html              # Contact (static HTML/CSS/JS)
-│   ├── architecture.html          # Architecture (static HTML/CSS/JS)
 │   ├── inspiration.html            # Inspiration / Look Book (static HTML/CSS/JS)
 │   ├── app.html                   # Mounts the React "Virtual Fitting Room" SPA
 │   ├── login.html                  # Mounts the React Login page
@@ -112,10 +110,8 @@ fitted/
 
 | Page | File | Built with |
 |---|---|---|
-| Home | `index.html` | HTML/CSS/JS + Bootstrap |
 | About | `about.html` | HTML/CSS/JS + Bootstrap |
 | Contact | `contact.html` | HTML/CSS/JS + Bootstrap |
-| Architecture | `architecture.html` | HTML/CSS/JS + Bootstrap |
 | Inspiration (Look Book) | `inspiration.html` | HTML/CSS/JS + Bootstrap |
 | App (Virtual Fitting Room) | `app.html` → `src/App.jsx` | React + React Router |
 | Login | `login.html` → `src/LoginApp.jsx` | React |
@@ -305,12 +301,10 @@ npm run dev
 Vite will print a local URL (typically `http://localhost:5173`). From
 there:
 
-- `/` or `/index.html` → Home
 - `/about.html` → About
 - `/contact.html` → Contact
-- `/architecture.html` → Architecture
 - `/inspiration.html` → Inspiration (Look Book)
-- `/app.html` → Virtual Fitting Room SPA
+- `/app.html` → Virtual Fitting Room SPA (the dev server opens this; in production `/` redirects here)
 - `/login.html` → Login
 
 ## Building the React Application
@@ -726,23 +720,22 @@ files, be able to explain them, and make the follow-up commits themselves:
 
 | Owner | Area | Files to start from |
 |---|---|---|
-| Marianna | Orchestrator, Planner + tools, architecture page | `backend/agents/orchestrator.js`, `agents/tools.js`, `frontend/architecture.html` |
+| Marianna | Orchestrator, Planner + tools | `backend/agents/orchestrator.js`, `agents/tools.js` |
 | Alexandra | Find Similar Styles | `backend/agents/similarStyles.js`, `services/shoppingSearchService.js`, `src/components/FindSimilarModal.jsx` |
 | Brent | Memory + My Closet sync | `backend/agents/memory.js`, `routes/closet.js`, `src/services/closetSync.js` |
 | Nico | Critic panel, live trace, Inspiration pipeline | `judgeCritiques` in `orchestrator.js`, `routes/looks.js` (stream), `src/components/AgentTracePanel.jsx`, `scripts/` |
 
 ## Demo guide (screen recording)
 
-1. **Architecture page** — hover the diagram boxes; each explains its agent.
-2. **Inspiration** → open a style (e.g. Quiet Luxury), switch Women/Men,
+1. **Inspiration** → open a style (e.g. Quiet Luxury), switch Women/Men,
    heart 3–4 pieces, open one to show the pop-up.
-3. **Fitting Room** (signed in) → add photos and a style request →
+2. **Fitting Room** (signed in) → add photos and a style request →
    **Generate looks**. The *Agents at work* panel streams Memory →
    StyleAnalyst → Planner (tool calls visible) → LookBuilder → Critic panel
    → Judge → Presenter. If a look fails a rule you'll see a second round.
-4. Expand **How these looks were made** and point at the Planner's tool
+3. Expand **How these looks were made** and point at the Planner's tool
    calls and the critics' verdicts; show the stylist notes on the looks.
-5. **Generate again** — the Memory step now shows a previous run and lessons.
+4. **Generate again** — the Memory step now shows a previous run and lessons.
 6. **Find Similar Styles** → pick the hearted pieces → watch the four
    steps → show results and **How these were found**.
 7. **My Looks** — saved Inspiration pieces and found products are there.

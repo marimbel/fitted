@@ -5,8 +5,8 @@
  * it can be rendered at the top of both React pages (App and Login).
  *
  * This is intentionally plain HTML anchor tags (<a href="...">), not
- * React Router <Link> elements — Home/About/Try Fitted/Inspiration/
- * Architecture/Login/Contact are separate .html documents (see vite.config.js), so
+ * React Router <Link> elements — About/Try Fitted/Inspiration/
+ * Login/Contact are separate .html documents (see vite.config.js), so
  * navigating between them is a normal full page load, not a
  * client-side route change.
  *
@@ -20,11 +20,9 @@
  */
 export default function Navbar({ activePage, wide = false }) {
   const links = [
-    { label: "Home", href: "/index.html", key: "home" },
     { label: "About", href: "/about.html", key: "about" },
     { label: "Try Fitted", href: "/app.html", key: "app" },
     { label: "Inspiration", href: "/inspiration.html", key: "inspiration" },
-    { label: "Architecture", href: "/architecture.html", key: "architecture" },
     { label: "Login", href: "/login.html", key: "login" },
     { label: "Contact", href: "/contact.html", key: "contact" },
   ];
@@ -32,7 +30,7 @@ export default function Navbar({ activePage, wide = false }) {
   return (
     <nav className={`navbar navbar-expand-lg fitted-navbar sticky-top${wide ? " is-wide" : ""}`}>
       <div className="container-fitted">
-        <a className="navbar-brand" href="/index.html">
+        <a className="navbar-brand" href="/app.html">
           Fitted
         </a>
         <button
